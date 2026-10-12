@@ -22,6 +22,36 @@ let
     fi
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
+
+  # SUPER + ALT + D: notebook spread — left: nvim on today's note (typed),
+  # right: Rnote (drawn). Both live in special:sketch, toggled as one view
+  # over the browser. SUPER + ALT + C captures a drawn unit and appends it
+  # as an image block into today's note (see note-capture).
+  notebook = pkgs.writeShellScriptBin "notebook" ''
+    if ! pgrep -x rnote >/dev/null 2>&1; then
+      mkdir -p "$HOME/notes/attachments"
+      kitty --title notevim -e nvim "$HOME/notes/$(date +%F).md" >/dev/null 2>&1 &
+      sleep 0.5
+      nohup ${pkgs.rnote}/bin/rnote >/dev/null 2>&1 &
+      sleep 1
+    fi
+    hyprctl dispatch togglespecialworkspace sketch
+  '';
+
+  # SUPER + ALT + C: capture a drawn unit — drag a rectangle with the pen
+  # around the strokes; the PNG lands in attachments/ and is appended as an
+  # image block to today's note, below whatever came before it.
+  note-capture = pkgs.writeShellScriptBin "note-capture" ''
+    dir="$HOME/notes/attachments"
+    mkdir -p "$dir"
+    f="$HOME/notes/$(date +%F).md"
+    touch "$f"
+    ts="$(date +%H%M%S)"
+    if grimblast copysave area "$dir/$ts.png" >/dev/null 2>&1; then
+      printf '\n![unit %s](attachments/%s.png)\n' "$ts" "$ts" >> "$f"
+      notify-send -t 1200 "unit captured" "appended to $(date +%F).md"
+    fi
+  '';
 in
 {
   home.packages = with pkgs; [
@@ -36,6 +66,7 @@ in
     proton-vpn
     libnotify
     touch-toggle
+    rnote
   ];
 
 
@@ -359,6 +390,18 @@ in
           no_blur = true;
           no_anim = true;
         }
+
+        # Notebook spread (SUPER + ALT + D): typed side + drawn side.
+        {
+          name = "notebook-typed";
+          match = { title = "^notevim$"; };
+          workspace = "special:sketch";
+        }
+        {
+          name = "notebook-drawn";
+          match = { class = "^[Rr]note$"; };
+          workspace = "special:sketch";
+        }
       ];
 
       # 3-finger horizontal swipe switches workspaces
@@ -440,6 +483,22 @@ in
           _args = [
             "SUPER + ALT + T"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
+          ];
+        }
+
+        # SUPER + ALT + D: toggle the notebook spread over the current view
+        {
+          _args = [
+            "SUPER + ALT + D"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("notebook")'')
+          ];
+        }
+
+        # SUPER + ALT + C: capture a drawn unit into today's note
+        {
+          _args = [
+            "SUPER + ALT + C"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("note-capture")'')
           ];
         }
 

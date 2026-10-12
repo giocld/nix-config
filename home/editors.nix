@@ -19,6 +19,8 @@ in
       vimAlias = true;
       withPython3 = false;
       withRuby = false;
+      # magick rock for image.nvim (renders the drawn note units inline)
+      extraLuaPackages = ps: [ ps.magick ];
     };
 
     vscodium = {
