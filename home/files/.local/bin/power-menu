@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+IFACE=net.hadess.PowerProfiles
+OBJ=/net/hadess/PowerProfiles
+
+current=$(busctl get-property "$IFACE" "$OBJ" "$IFACE" ActiveProfile)
+current=${current#*\"}
+current=${current%\"}
+
+plans=(performance balanced power-saver)
+
+labels=()
+for plan in "${plans[@]}"; do
+  if [ "$plan" = "$current" ]; then
+    labels+=("[*] $plan")
+  else
+    labels+=("    $plan")
+  fi
+done
+
+chosen=$(printf '%s\n' "${labels[@]}" | fuzzel --dmenu --prompt "power: " --lines "${#labels[@]}" || true)
+[ -z "$chosen" ] && exit 0
+
+for plan in "${plans[@]}"; do
+  if [ "$chosen" = "[*] $plan" ] || [ "$chosen" = "    $plan" ]; then
+    busctl set-property "$IFACE" "$OBJ" "$IFACE" ActiveProfile s "$plan"
+    exit 0
+  fi
+done

@@ -22,6 +22,14 @@ in
     executable = true;
   };
 
+  # Power plan picker (fuzzel dmenu, same style as audio-menu); talks to
+  # watt's net.hadess.PowerProfiles D-Bus interface. Bound to the waybar
+  # battery module's on-click: click the battery % to pick a plan.
+  home.file.".local/bin/power-menu" = {
+    source = ./files/.local/bin/power-menu;
+    executable = true;
+  };
+
   # Waycat font: maps the catloop.sh letters (A–E running, G–N sleeping)
   # to animated cat frames. Required for the cat to render at all.
   home.file.".local/share/fonts/Waycat.ttf" = {
@@ -99,6 +107,7 @@ in
           "network#vpn"
           "network#wifi"
           "pulseaudio"
+          "battery"
           "tray"
         ];
 
@@ -148,9 +157,13 @@ in
           on-click-middle = "exec swayosd-client --output-volume=mute-toggle";
         };
 
+        # Battery % doubles as the power plan picker: clicking it opens the
+        # fuzzel power-menu (watt / net.hadess.PowerProfiles on D-Bus).
         battery = {
+          format = "{capacity}%";
           format-time = "{H}h{M}m";
-          tooltip-format = "{time}";
+          tooltip-format = "{time}\\nClick to pick power plan";
+          on-click = "exec ~/.local/bin/power-menu";
         };
       };
 
@@ -228,7 +241,7 @@ in
           output = "";
           mode = "preferred";
           position = "auto";
-          scale = 1.6;
+          scale = 1.0;
         }
       ];
 
@@ -269,7 +282,7 @@ in
           border_size = 4;
           gaps_in = 1;
           gaps_out = 1;
-          layout = "dwindle";
+          layout = "scrolling";
         };
 
         animations = {
@@ -340,14 +353,21 @@ in
             "hyprland.start"
             (lib.generators.mkLuaInline ''
               function()
+                -- Activate the systemd user session. Without this
+                -- graphical-session.target never comes up, so anything bound
+                -- to it stays dead: xdg-desktop-portal (which additionally has
+                -- Requisite=graphical-session.target, hence "Could not
+                -- activate remote peer" errors), gvfs, gnome-keyring, and the
+                -- hyprpaper/swayosd/cliphist services.
+                hl.exec_cmd("systemctl --user start nixos-fake-graphical-session.target")
                 hl.exec_cmd("waybar")
-                hl.exec_cmd("hyprpaper")
                 hl.exec_cmd("dunst")
-                hl.exec_cmd("swayidle -w before-sleep 'swaylock -fu' lock 'swaylock -fu'")
-                hl.exec_cmd("swayosd-server --style ${./files/.config/swayosd/style.css}")
+                hl.exec_cmd("swayidle -w before-sleep 'swaylock -fu' lock 'swaylock -fu' after-resume 'hyprctl dispatch dpms off; sleep 1; hyprctl dispatch dpms on'")
                 hl.exec_cmd("blueman-applet")
-                hl.exec_cmd("wl-paste --watch cliphist -max-dedupe-search 10 -max-items 500 store")
-                hl.exec_cmd("wl-paste --type image --watch cliphist -max-dedupe-search 10 -max-items 500 store")
+                -- hyprpaper, swayosd and the two cliphist watchers start as
+                -- systemd user services via graphical-session.target instead
+                -- of exec_cmd (same commands, but proper stop/restart/logs and
+                -- no double instances).
               end
             '')
           ];

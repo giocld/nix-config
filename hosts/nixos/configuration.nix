@@ -12,7 +12,12 @@
   };
 
   boot.kernelParams = [
+    # Disable PSR (Panel Self Refresh): known to break s2idle resume on AMD APUs.
     "amdgpu.dcdebugmask=0x10"
+    # Keep the scanout framebuffer in contiguous memory instead of scattered
+    # pages: the scatter-gather display path can wedge the whole resume on
+    # Krackan Point (Ryzen AI 3xx) s2idle. Free workaround, no visible cost.
+    "amdgpu.sg_display=0"
   ];
 
   boot.plymouth.enable = true;
@@ -69,7 +74,14 @@
     pulse.enable = true;
   };
 
-  services.logind.settings.Login.HandlePowerKey = "ignore";
+  services.logind.settings.Login = {
+    HandlePowerKey = "ignore";
+    # STOPGAP while suspend is broken: this machine hard-freezes in the
+    # s2idle cycle, so closing the lid currently means power-cycling. Revert
+    # to "suspend" once the resume hang is fixed (BIOS update / driver fix).
+    HandleLidSwitch = "ignore";
+    HandleLidSwitchExternalPower = "ignore";
+  };
 
   services.greetd = {
     enable = true;
@@ -78,14 +90,12 @@
       # Launch via start-hyprland (not the raw Hyprland binary) to avoid the
       # "started without start-hyprland" startup warning and get proper env setup.
       command = "${pkgs.hyprland}/bin/start-hyprland > /dev/null";
-    in rec {
+    in {
+      # No initial_session: greetd would auto-login at boot and tuigreet would
+      # never be shown. No `user` override either: the greeter runs as the
+      # dedicated "greeter" user, which the greetd socket permissions expect.
       default_session = {
         command = "${pkgs.tuigreet}/bin/tuigreet --cmd '${command}'";
-        user = username;
-      };
-      initial_session = {
-        inherit command;
-        user = username;
       };
     };
   };
@@ -109,7 +119,7 @@
         extraArgs = "--keep-since 4d --keep 3";
       };
 
-      flake = lib.mkForce "/home/gio/configs/current";
+      flake = lib.mkForce "/home/gio/Projects/nix-config";
     };
 
     thunar = {
@@ -123,6 +133,75 @@
 
     xfconf.enable = true;
   };
+
+  # Watt: CPU speed & power optimizer. Implements net.hadess.PowerProfiles
+  # on D-Bus, which the waybar "power-profiles-daemon" module uses to show
+  # and switch the power plan (performance / balanced / power-saver).
+  #
+  # Note: the nixpkgs module writes /etc/watt.toml but never points the
+  # daemon at it, so WATT_CONFIG is set below. The custom rules map the
+  # selected plan to real hardware settings, above the built-in adaptive
+  # rules (which stay active for everything the plan rules don't pin).
+  services.watt = {
+    enable = true;
+
+    settings.rule = [
+      # watt's DSL has no string-equality predicate, so each plan is gated on
+      # what its name resolves to: "performance" is a valid governor AND
+      # platform profile, "balanced" only a platform profile, "power-saver"
+      # is neither. Each rule therefore matches exactly one plan.
+      {
+        name = "manual-performance";
+        priority = 102;
+        "if" = {
+          all = [
+            { is-governor-available = "$power-profile-preference"; }
+            { is-platform-profile-available = "$power-profile-preference"; }
+          ];
+        };
+        cpu = {
+          governor = "$power-profile-preference";
+          energy-performance-preference = "$power-profile-preference";
+          turbo = { "if" = "?turbo-available"; "then" = true; };
+        };
+        power.platform-profile = "$power-profile-preference";
+      }
+      {
+        name = "manual-balanced";
+        priority = 101;
+        "if" = {
+          all = [
+            { not = { is-governor-available = "$power-profile-preference"; }; }
+            { is-platform-profile-available = "$power-profile-preference"; }
+          ];
+        };
+        cpu = {
+          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
+          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "balance_performance"; }; "then" = "balance_performance"; };
+          turbo = { "if" = "?turbo-available"; "then" = true; };
+        };
+        power.platform-profile = "$power-profile-preference";
+      }
+      {
+        name = "manual-power-saver";
+        priority = 100;
+        "if" = {
+          all = [
+            { not = { is-governor-available = "$power-profile-preference"; }; }
+            { not = { is-platform-profile-available = "$power-profile-preference"; }; }
+          ];
+        };
+        cpu = {
+          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
+          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "power"; }; "then" = "power"; };
+          turbo = { "if" = "?turbo-available"; "then" = false; };
+        };
+        power.platform-profile = { first-available-platform-profile = [ "low-power" "quiet" ]; };
+      }
+    ];
+  };
+
+  systemd.services.watt.environment.WATT_CONFIG = "/etc/watt.toml";
 
   services = {
     blueman.enable = true;
@@ -239,7 +318,7 @@
     };
 
     cursor = {
-      size = 24;
+      size = 22;
       name = "macOS";
       package = pkgs.apple-cursor;
     };
@@ -299,30 +378,24 @@
     wayland.windowManager.hyprland.settings = {
       monitor = lib.mkForce [
         {
-          output = "DP-3";
+          output = "eDP-1";
           mode = "preferred";
-          position = "0x0";
-          scale = 1;
-        }
-        {
-          output = "DP-2";
-          mode = "preferred";
-          position = "1920x0";
+          position = "auto";
           scale = 1;
         }
       ];
 
       workspace_rule = [
-        { workspace = "1"; monitor = "DP-2"; }
-        { workspace = "2"; monitor = "DP-2"; }
-        { workspace = "3"; monitor = "DP-2"; }
-        { workspace = "4"; monitor = "DP-2"; }
-        { workspace = "5"; monitor = "DP-2"; }
-        { workspace = "6"; monitor = "DP-3"; }
-        { workspace = "7"; monitor = "DP-3"; }
-        { workspace = "8"; monitor = "DP-3"; }
-        { workspace = "9"; monitor = "DP-3"; }
-        { workspace = "10"; monitor = "DP-3"; }
+        { workspace = "1";  monitor = "eDP-1"; }
+        { workspace = "2";  monitor = "eDP-1"; }
+        { workspace = "3";  monitor = "eDP-1"; }
+        { workspace = "4";  monitor = "eDP-1"; }
+        { workspace = "5";  monitor = "eDP-1"; }
+        { workspace = "6";  monitor = "eDP-1"; }
+        { workspace = "7";  monitor = "eDP-1"; }
+        { workspace = "8";  monitor = "eDP-1"; }
+        { workspace = "9";  monitor = "eDP-1"; }
+        { workspace = "10"; monitor = "eDP-1"; }
       ];
 
       config = {
