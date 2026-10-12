@@ -23,17 +23,45 @@ let
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
 
-  # SUPER + ALT + D: pen sketchpad. Opens/creates today's rnote canvas in
-  # ~/notes/journal/attachments/ inside a special workspace, then toggles it
-  # over whatever is on screen (browser or nvim). rnote autosaves. Embed
-  # sketches from nvim with <leader>ni.
+  # SUPER + ALT + D: Excalidraw sketchpad in Obsidian, fully automated.
+  # Creates a timestamped .excalidraw.md (no naming prompts), opens it via
+  # obsidian:// URI in the special workspace, and toggles it over whatever
+  # is on screen. Same-minute re-presses reuse the same page. Obsidian
+  # auto-detects externally created vault files.
   sketch = pkgs.writeShellScriptBin "sketch" ''
-    dir="$HOME/notes/journal/attachments"
+    dir="$HOME/notes/attachments"
     mkdir -p "$dir"
-    if ! pgrep -x rnote >/dev/null 2>&1; then
-      nohup ${pkgs.rnote}/bin/rnote "$dir/$(date +%F).rnote" >/dev/null 2>&1 &
-      sleep 0.5
+    stamp="$(date +%Y-%m-%d-%H%M)"
+    file="$dir/$stamp.excalidraw.md"
+    if [[ ! -f "$file" ]]; then
+      cat > "$file" <<'TEMPLATE'
+---
+
+excalidraw-plugin: parsed
+tags: [excalidraw]
+
+---
+
+# Excalidraw Data
+
+## Text Elements
+
+%%
+## Drawing
+```json
+{"type":"excalidraw","version":2,"source":"sketch-script","elements":[],"appState":{"gridSize":null,"viewBackgroundColor":"#ffffff"}}
+```
+%%
+TEMPLATE
     fi
+
+    if ! pgrep -x obsidian >/dev/null 2>&1; then
+      nohup obsidian >/dev/null 2>&1 &
+      sleep 2
+    fi
+
+    xdg-open "obsidian://open?vault=notes&file=attachments%2F$stamp.excalidraw" >/dev/null 2>&1 || true
+
     hyprctl dispatch togglespecialworkspace sketch
   '';
 in
@@ -50,11 +78,12 @@ in
     proton-vpn
     libnotify
     touch-toggle
+    sketch
   ];
 
 
 
-  # Cat animation for waybar (sits next to the clock); colored #ccbe9b via CSS.
+  # Cat animation for waybar (sits next to the clock); colored base06 via CSS.
   home.file.".local/bin/catloop.sh" = {
     source = ./files/.local/bin/catloop.sh;
     executable = true;
@@ -213,8 +242,8 @@ in
 
         window#waybar {
           background-color: ${colors.base00};
-          color: #ccbf9c;
-          border-bottom: 1px solid #3a3836;
+          color: ${colors.base05};
+          border-bottom: 1px solid ${colors.base01};
         }
 
         tooltip {
@@ -237,7 +266,7 @@ in
           font-family: "Waycat", monospace;
           font-size: 32px;
           font-weight: bold;
-          color: #ccbe9b;
+          color: ${colors.base06};
           padding-left: 8px;
           padding-right: 8px;
         }
@@ -374,11 +403,11 @@ in
           no_anim = true;
         }
 
-        # Pen sketchpad (SUPER + ALT + D): rnote lives in its own special
-        # workspace so it slides over the browser/nvim without alt-tabbing.
+        # Pen sketchpad (SUPER + ALT + D): Obsidian + Excalidraw live in
+        # their own special workspace, sliding over the browser/nvim.
         {
-          name = "sketchpad";
-          match = { class = "^rnote$"; };
+          name = "sketchpad-obsidian";
+          match = { class = "^[Oo]bsidian$"; };
           workspace = "special:sketch";
         }
       ];

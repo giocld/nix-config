@@ -176,8 +176,15 @@ function M.insert_image()
       ["default"] = function(selected)
         for _, entry in ipairs(selected) do
           local path = fzf.path.entry_to_file(entry).path or entry
-          local name = vim.fn.fnamemodify(path, ":t")
-          vim.api.nvim_put({ ("![%s](/attachments/%s)"):format(name, name) }, "l", true, true)
+          local base = vim.fn.fnamemodify(path, ":t")
+          local link
+          if base:match("%.excalidraw%.md$") then
+            -- Obsidian embed; renders the live drawing. Trailing .md dropped.
+            link = "![[" .. base:sub(1, -4) .. "]]"
+          else
+            link = ("![%s](/attachments/%s)"):format(base, base)
+          end
+          vim.api.nvim_put({ link }, "l", true, true)
         end
       end,
     },
