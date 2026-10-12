@@ -23,56 +23,6 @@ let
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
 
-  # SUPER + ALT + D: notebook spread — left: nvim on today's note (typed),
-  # right: Rnote (drawn). Both live in special:sketch, toggled as one view
-  # over the browser. SUPER + ALT + C captures a drawn unit and appends it
-  # as an image block into today's note (see note-capture).
-  # SUPER + ALT + D: notebook spread BESIDE what you're reading — no
-  # overlay, no fullscreen takeover. First press: nvim (typed) + Rnote
-  # (drawn) tile onto the current workspace next to the browser (the
-  # scrolling layout arranges them as columns). Press again: both windows
-  # are stashed on a hidden workspace, kept alive — no kills, no data
-  # loss; press again to bring them back exactly where they were.
-  notebook = pkgs.writeShellScriptBin "notebook" ''
-    stash="notebook-stash"
-    state="''${XDG_STATE_HOME:-$HOME/.local/state}/notebook-state"
-    aw=$(hyprctl activeworkspace | head -1 | sed 's/.*(\([^)]*\)).*/\1/')
-    na=$(hyprctl clients | awk '/^Window/{a=$2} /class: notevim/{print a}' | head -1)
-    ra=$(hyprctl clients | awk '/^Window/{a=$2} /class: com[.]github[.]flxzt[.]rnote/{print a}' | head -1)
-
-    if [[ -z "$na" || -z "$ra" ]]; then
-      mkdir -p "$HOME/notes/attachments"
-      [[ -z "$na" ]] && kitty --class notevim -e nvim "$HOME/notes/$(date +%F).md" >/dev/null 2>&1 &
-      [[ -z "$ra" ]] && nohup rnote >/dev/null 2>&1 &
-      echo open >"$state"
-      exit 0
-    fi
-
-    if [[ "$(cat "$state" 2>/dev/null)" == "stashed" ]]; then
-      [[ -n "$na" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$na\", workspace = \"$aw\", follow = true })" >/dev/null
-      [[ -n "$ra" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$ra\", workspace = \"$aw\", follow = true })" >/dev/null
-      echo open >"$state"
-    else
-      [[ -n "$na" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$na\", workspace = \"$stash\", follow = false })" >/dev/null
-      [[ -n "$ra" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$ra\", workspace = \"$stash\", follow = false })" >/dev/null
-      echo stashed >"$state"
-    fi
-  '';
-
-  # SUPER + ALT + C: capture a drawn unit — drag a rectangle with the pen
-  # around the strokes; the PNG lands in attachments/ and is appended as an
-  # image block to today's note, below whatever came before it.
-  note-capture = pkgs.writeShellScriptBin "note-capture" ''
-    dir="$HOME/notes/attachments"
-    mkdir -p "$dir"
-    f="$HOME/notes/$(date +%F).md"
-    touch "$f"
-    ts="$(date +%H%M%S)"
-    if grimblast copysave area "$dir/$ts.png" >/dev/null 2>&1; then
-      printf '\n![unit %s](attachments/%s.png)\n' "$ts" "$ts" >> "$f"
-      notify-send -t 1200 "unit captured" "appended to $(date +%F).md"
-    fi
-  '';
 in
 {
   home.packages = with pkgs; [
@@ -87,9 +37,6 @@ in
     proton-vpn
     libnotify
     touch-toggle
-    rnote
-    notebook
-    note-capture
   ];
 
 
@@ -495,22 +442,6 @@ in
           _args = [
             "SUPER + ALT + T"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
-          ];
-        }
-
-        # SUPER + ALT + D: toggle the notebook spread over the current view
-        {
-          _args = [
-            "SUPER + ALT + D"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("notebook")'')
-          ];
-        }
-
-        # SUPER + ALT + C: capture a drawn unit into today's note
-        {
-          _args = [
-            "SUPER + ALT + C"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("note-capture")'')
           ];
         }
 

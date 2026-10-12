@@ -94,18 +94,6 @@ local plugin_specs = {
     opts = {},
     ft = { "markdown" },
   },
-  -- renders images inline (kitty graphics protocol): drawn note units
-  -- captured by SUPER + ALT + C appear directly in the buffer
-  {
-    "3rd/image.nvim",
-    ft = { "markdown" },
-    opts = {
-      backend = "kitty",
-      integrations = { markdown = { enabled = true } },
-      max_height_window_percentage = 40,
-      window_overlap_clear_enabled = true,
-    },
-  },
   -- A list of colorscheme plugin you may want to try. Find what suits you.
   { "vague2k/vague.nvim", priority = 1000 },
   -- ashen: nvim colorscheme shipped by omarchy-solitude-theme

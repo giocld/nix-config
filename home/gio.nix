@@ -1,4 +1,4 @@
-{ username, terminal, helium, fastpotify, magnitude, inputs, ... }:
+{ username, terminal, helium, fastpotify, magnitude, pkgs, inputs, ... }:
 
 {
   imports = [
@@ -19,6 +19,7 @@
     helium
     fastpotify
     magnitude
+    pkgs.obsidian
   ];
 
   programs = {
