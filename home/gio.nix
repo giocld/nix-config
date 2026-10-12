@@ -9,7 +9,6 @@
     ./editors.nix
     ./apps.nix
     ./pi.nix
-    ./notes.nix
   ];
 
   home.username = username;

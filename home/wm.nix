@@ -22,48 +22,6 @@ let
     fi
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
-
-  # SUPER + ALT + D: Excalidraw sketchpad in Obsidian, fully automated.
-  # Creates a timestamped .excalidraw.md (no naming prompts), opens it via
-  # obsidian:// URI in the special workspace, and toggles it over whatever
-  # is on screen. Same-minute re-presses reuse the same page. Obsidian
-  # auto-detects externally created vault files.
-  sketch = pkgs.writeShellScriptBin "sketch" ''
-    dir="$HOME/notes/attachments"
-    mkdir -p "$dir"
-    stamp="$(date +%Y-%m-%d-%H%M)"
-    file="$dir/$stamp.excalidraw.md"
-    if [[ ! -f "$file" ]]; then
-      cat > "$file" <<'TEMPLATE'
----
-
-excalidraw-plugin: parsed
-tags: [excalidraw]
-
----
-
-# Excalidraw Data
-
-## Text Elements
-
-%%
-## Drawing
-```json
-{"type":"excalidraw","version":2,"source":"sketch-script","elements":[],"appState":{"gridSize":null,"viewBackgroundColor":"#ffffff"}}
-```
-%%
-TEMPLATE
-    fi
-
-    if ! pgrep -x obsidian >/dev/null 2>&1; then
-      nohup obsidian >/dev/null 2>&1 &
-      sleep 2
-    fi
-
-    xdg-open "obsidian://open?vault=notes&file=attachments%2F$stamp.excalidraw" >/dev/null 2>&1 || true
-
-    hyprctl dispatch togglespecialworkspace sketch
-  '';
 in
 {
   home.packages = with pkgs; [
@@ -78,7 +36,6 @@ in
     proton-vpn
     libnotify
     touch-toggle
-    sketch
   ];
 
 
@@ -402,14 +359,6 @@ in
           no_blur = true;
           no_anim = true;
         }
-
-        # Pen sketchpad (SUPER + ALT + D): Obsidian + Excalidraw live in
-        # their own special workspace, sliding over the browser/nvim.
-        {
-          name = "sketchpad-obsidian";
-          match = { class = "^[Oo]bsidian$"; };
-          workspace = "special:sketch";
-        }
       ];
 
       # 3-finger horizontal swipe switches workspaces
@@ -491,14 +440,6 @@ in
           _args = [
             "SUPER + ALT + T"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
-          ];
-        }
-
-        # SUPER + ALT + D: toggle the pen sketchpad over the current view
-        {
-          _args = [
-            "SUPER + ALT + D"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("sketch")'')
           ];
         }
 

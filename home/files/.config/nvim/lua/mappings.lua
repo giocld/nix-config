@@ -242,23 +242,3 @@ keymap.set("n", "<Esc>", function()
 end, {
   desc = "close floating win",
 })
-
--- Sidecar notes vault (see lua/sidenotes.lua): markdown + git, shared with Obsidian
-keymap.set("n", "<leader>nn", function()
-  require("sidenotes").toggle_side_note()
-end, { desc = "notes: toggle sidecar note for this file" })
-keymap.set("n", "<leader>nj", function()
-  require("sidenotes").journal()
-end, { desc = "notes: open today's journal" })
-keymap.set("n", "<leader>nb", function()
-  require("sidenotes").blog_note()
-end, { desc = "notes: journal entry for blog URL in clipboard" })
-keymap.set("n", "<leader>nf", function()
-  require("sidenotes").find_note()
-end, { desc = "notes: fuzzy find in vault" })
-keymap.set("n", "<leader>ng", function()
-  require("sidenotes").grep_notes()
-end, { desc = "notes: fuzzy grep vault" })
-keymap.set("n", "<leader>ni", function()
-  require("sidenotes").insert_image()
-end, { desc = "notes: insert sketch/image link" })
