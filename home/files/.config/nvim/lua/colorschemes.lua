@@ -11,6 +11,9 @@ M.colorscheme_conf = {
   vague = function()
     use_theme("vague")
   end,
+  ashen = function()
+    use_theme("ashen")
+  end,
 }
 
 --- Use a random colorscheme from the pre-defined list of colorschemes.

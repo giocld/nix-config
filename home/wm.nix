@@ -22,6 +22,20 @@ let
     fi
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
+
+  # SUPER + ALT + D: pen sketchpad. Opens/creates today's rnote canvas in
+  # ~/notes/journal/attachments/ inside a special workspace, then toggles it
+  # over whatever is on screen (browser or nvim). rnote autosaves. Embed
+  # sketches from nvim with <leader>ni.
+  sketch = pkgs.writeShellScriptBin "sketch" ''
+    dir="$HOME/notes/journal/attachments"
+    mkdir -p "$dir"
+    if ! pgrep -x rnote >/dev/null 2>&1; then
+      nohup ${pkgs.rnote}/bin/rnote "$dir/$(date +%F).rnote" >/dev/null 2>&1 &
+      sleep 0.5
+    fi
+    hyprctl dispatch togglespecialworkspace sketch
+  '';
 in
 {
   home.packages = with pkgs; [
@@ -359,6 +373,14 @@ in
           no_blur = true;
           no_anim = true;
         }
+
+        # Pen sketchpad (SUPER + ALT + D): rnote lives in its own special
+        # workspace so it slides over the browser/nvim without alt-tabbing.
+        {
+          name = "sketchpad";
+          match = { class = "^rnote$"; };
+          workspace = "special:sketch";
+        }
       ];
 
       # 3-finger horizontal swipe switches workspaces
@@ -440,6 +462,14 @@ in
           _args = [
             "SUPER + ALT + T"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
+          ];
+        }
+
+        # SUPER + ALT + D: toggle the pen sketchpad over the current view
+        {
+          _args = [
+            "SUPER + ALT + D"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("sketch")'')
           ];
         }
 

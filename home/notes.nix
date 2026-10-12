@@ -22,6 +22,7 @@ in
 {
   home.packages = with pkgs; [
     obsidian
+    rnote
     notes-sync
   ];
 

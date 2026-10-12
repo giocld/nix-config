@@ -305,17 +305,13 @@
   stylix = {
     enable = true;
 
-    image = assets.desk;
+    # Solitude (omarchy-solitude-theme): muted grey-blue dark palette + its
+    # starry mountaineer wallpaper. desk.png is kept as a fallback in assets.
+    image = assets.solitude;
 
     polarity = "dark";
 
-    base16Scheme = "${pkgs.base16-schemes}/share/themes/gruvbox-dark-hard.yaml";
-
-    override = {
-      base01 = "1d2021";
-      base0D = "ebdbb2";
-      base0E = "a89984";
-    };
+    base16Scheme = assets.solitude-scheme;
 
     cursor = {
       size = 22;

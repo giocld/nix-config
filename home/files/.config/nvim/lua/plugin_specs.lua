@@ -96,6 +96,8 @@ local plugin_specs = {
   },
   -- A list of colorscheme plugin you may want to try. Find what suits you.
   { "vague2k/vague.nvim", priority = 1000 },
+  -- ashen: nvim colorscheme shipped by omarchy-solitude-theme
+  { "ficcdaf/ashen.nvim", priority = 1000 },
 
   -- plugins to provide nerdfont icons
   {

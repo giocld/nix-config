@@ -159,4 +159,29 @@ function M.grep_notes()
   end
 end
 
+--- Insert a markdown image link to a sketch picked from the attachments dir.
+-- Sketches are created via the `sketch` script (SUPER + ALT + D) which opens
+-- rnote on today's canvas in ~/notes/journal/attachments/.
+function M.insert_image()
+  local att_dir = M.journal_dir .. "/attachments"
+  vim.fn.mkdir(att_dir, "p")
+  if not pcall(require, "fzf-lua") then
+    vim.notify("sidenotes: fzf-lua not loaded", vim.log.levels.WARN)
+    return
+  end
+  local fzf = require("fzf-lua")
+  fzf.files({
+    cwd = att_dir,
+    actions = {
+      ["default"] = function(selected)
+        for _, entry in ipairs(selected) do
+          local path = fzf.path.entry_to_file(entry).path or entry
+          local name = vim.fn.fnamemodify(path, ":t")
+          vim.api.nvim_put({ ("![%s](/attachments/%s)"):format(name, name) }, "l", true, true)
+        end
+      end,
+    },
+  })
+end
+
 return M

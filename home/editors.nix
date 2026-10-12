@@ -92,208 +92,209 @@ in
           # ---- vague workbench colors ----
           workbench.colorCustomizations = {
             # base
-            foreground = "#cdcdcd";
-            descriptionForeground = "#878787";
-            disabledForeground = "#606079";
-            border = "#252530";
-            contrastBorder = "#252530";
-            focusBorder = "#86bece";
-            selection.background = "#86bece";
-            errorForeground = "#d8647e";
+            foreground = "#cacccc";
+            descriptionForeground = "#7f7f7f";
+            disabledForeground = "#5d6367";
+            border = "#212121";
+            contrastBorder = "#212121";
+            focusBorder = "#798186";
+            selection.background = "#798186";
+            errorForeground = "#de6145";
 
             # editor
-            "editor.background" = "#141415";
-            "editor.foreground" = "#cdcdcd";
-            "editorLineNumber.foreground" = "#878787";
-            "editorLineNumber.activeForeground" = "#cdcdcd";
-            "editorCursor.foreground" = "#86bece";
-            "editor.selectionBackground" = "#86bece";
-            "editor.inactiveSelectionBackground" = "#333738";
-            "editor.lineHighlightBackground" = "#1c1c24";
-            "editorIndentGuide.background" = "#252530";
-            "editorIndentGuide.activeBackground" = "#333738";
-            "editorGutter.background" = "#141415";
-            "editor.findMatchBackground" = "#405065";
-            "editor.findMatchBorder" = "#86bece";
-            "editorError.foreground" = "#d8647e";
-            "editorWarning.foreground" = "#f3be7c";
-            "editorInfo.foreground" = "#7e98e8";
-            "editorLink.foreground" = "#7e98e8";
-            "editorBracketMatch.border" = "#86bece";
+            "editor.background" = "#101315";
+            "editor.foreground" = "#cacccc";
+            "editorLineNumber.foreground" = "#7f7f7f";
+            "editorLineNumber.activeForeground" = "#cacccc";
+            "editorCursor.foreground" = "#798186";
+            "editor.selectionBackground" = "#798186";
+            "editor.inactiveSelectionBackground" = "#2c2c2d";
+            "editor.lineHighlightBackground" = "#1e1e1e";
+            "editorIndentGuide.background" = "#212121";
+            "editorIndentGuide.activeBackground" = "#2c2c2d";
+            "editorGutter.background" = "#101315";
+            "editor.findMatchBackground" = "#4b4e55";
+            "editor.findMatchBorder" = "#798186";
+            "editorError.foreground" = "#de6145";
+            "editorWarning.foreground" = "#d87c4a";
+            "editorInfo.foreground" = "#798186";
+            "editorLink.foreground" = "#798186";
+            "editorBracketMatch.border" = "#798186";
 
             # widgets / popups
-            "editorWidget.background" = "#1c1c24";
-            "editorWidget.border" = "#252530";
-            "editorSuggestWidget.background" = "#1c1c24";
-            "editorSuggestWidget.selectedBackground" = "#252530";
-            "editorHoverWidget.background" = "#1c1c24";
-            "editorHoverWidget.border" = "#252530";
+            "editorWidget.background" = "#1e1e1e";
+            "editorWidget.border" = "#212121";
+            "editorSuggestWidget.background" = "#1e1e1e";
+            "editorSuggestWidget.selectedBackground" = "#212121";
+            "editorHoverWidget.background" = "#1e1e1e";
+            "editorHoverWidget.border" = "#212121";
 
             # input / dropdown / button
-            "input.background" = "#1c1c24";
-            "input.foreground" = "#cdcdcd";
-            "input.border" = "#252530";
-            "input.placeholderForeground" = "#606079";
-            "inputOption.activeBorder" = "#86bece";
-            "dropdown.background" = "#1c1c24";
-            "dropdown.foreground" = "#cdcdcd";
-            "dropdown.border" = "#252530";
-            "button.background" = "#252530";
-            "button.hoverBackground" = "#333738";
-            "button.foreground" = "#cdcdcd";
-            "badge.background" = "#86bece";
-            "badge.foreground" = "#141415";
+            "input.background" = "#1e1e1e";
+            "input.foreground" = "#cacccc";
+            "input.border" = "#212121";
+            "input.placeholderForeground" = "#5d6367";
+            "inputOption.activeBorder" = "#798186";
+            "dropdown.background" = "#1e1e1e";
+            "dropdown.foreground" = "#cacccc";
+            "dropdown.border" = "#212121";
+            "button.background" = "#212121";
+            "button.hoverBackground" = "#2c2c2d";
+            "button.foreground" = "#cacccc";
+            "badge.background" = "#798186";
+            "badge.foreground" = "#101315";
 
             # lists / sidebar
-            "list.background" = "#141415";
-            "list.foreground" = "#cdcdcd";
-            "list.hoverBackground" = "#252530";
-            "list.focusBackground" = "#252530";
-            "list.activeSelectionBackground" = "#333738";
-            "list.activeSelectionForeground" = "#cdcdcd";
-            "list.inactiveSelectionBackground" = "#252530";
-            "list.highlightForeground" = "#86bece";
-            "sideBar.background" = "#141415";
-            "sideBar.foreground" = "#cdcdcd";
-            "sideBar.border" = "#252530";
-            "sideBarTitle.foreground" = "#878787";
-            "sideBarSectionHeader.background" = "#1c1c24";
+            "list.background" = "#101315";
+            "list.foreground" = "#cacccc";
+            "list.hoverBackground" = "#212121";
+            "list.focusBackground" = "#212121";
+            "list.activeSelectionBackground" = "#2c2c2d";
+            "list.activeSelectionForeground" = "#cacccc";
+            "list.inactiveSelectionBackground" = "#212121";
+            "list.highlightForeground" = "#798186";
+            "sideBar.background" = "#101315";
+            "sideBar.foreground" = "#cacccc";
+            "sideBar.border" = "#212121";
+            "sideBarTitle.foreground" = "#7f7f7f";
+            "sideBarSectionHeader.background" = "#1e1e1e";
 
             # activity / status / title bars
-            "activityBar.background" = "#141415";
-            "activityBar.foreground" = "#878787";
-            "activityBar.inactiveForeground" = "#606079";
-            "activityBar.activeBorder" = "#86bece";
-            "activityBarBadge.background" = "#86bece";
-            "activityBarBadge.foreground" = "#141415";
-            "statusBar.background" = "#141415";
-            "statusBar.foreground" = "#878787";
-            "statusBar.border" = "#252530";
-            "statusBarItem.hoverBackground" = "#252530";
-            "titleBar.activeBackground" = "#141415";
-            "titleBar.activeForeground" = "#cdcdcd";
-            "titleBar.inactiveBackground" = "#1c1c24";
-            "titleBar.border" = "#252530";
+            "activityBar.background" = "#101315";
+            "activityBar.foreground" = "#7f7f7f";
+            "activityBar.inactiveForeground" = "#5d6367";
+            "activityBar.activeBorder" = "#798186";
+            "activityBarBadge.background" = "#798186";
+            "activityBarBadge.foreground" = "#101315";
+            "statusBar.background" = "#101315";
+            "statusBar.foreground" = "#7f7f7f";
+            "statusBar.border" = "#212121";
+            "statusBarItem.hoverBackground" = "#212121";
+            "titleBar.activeBackground" = "#101315";
+            "titleBar.activeForeground" = "#cacccc";
+            "titleBar.inactiveBackground" = "#1e1e1e";
+            "titleBar.border" = "#212121";
 
             # tabs / editor group / panel
-            "editorGroupHeader.tabsBackground" = "#141415";
-            "editorGroupHeader.border" = "#252530";
-            "editorGroup.border" = "#252530";
-            "tab.activeBackground" = "#1c1c24";
-            "tab.activeForeground" = "#cdcdcd";
-            "tab.activeBorder" = "#86bece";
-            "tab.inactiveBackground" = "#141415";
-            "tab.inactiveForeground" = "#878787";
-            "tab.hoverBackground" = "#252530";
-            "tab.border" = "#252530";
-            "panel.background" = "#141415";
-            "panel.border" = "#252530";
-            "panelTitle.activeBorder" = "#86bece";
-            "panelTitle.activeForeground" = "#cdcdcd";
-            "panelTitle.inactiveForeground" = "#878787";
+            "editorGroupHeader.tabsBackground" = "#101315";
+            "editorGroupHeader.border" = "#212121";
+            "editorGroup.border" = "#212121";
+            "tab.activeBackground" = "#1e1e1e";
+            "tab.activeForeground" = "#cacccc";
+            "tab.activeBorder" = "#798186";
+            "tab.inactiveBackground" = "#101315";
+            "tab.inactiveForeground" = "#7f7f7f";
+            "tab.hoverBackground" = "#212121";
+            "tab.border" = "#212121";
+            "panel.background" = "#101315";
+            "panel.border" = "#212121";
+            "panelTitle.activeBorder" = "#798186";
+            "panelTitle.activeForeground" = "#cacccc";
+            "panelTitle.inactiveForeground" = "#7f7f7f";
 
             # quick input / menu / notification
-            "quickInput.background" = "#1c1c24";
-            "quickInput.foreground" = "#cdcdcd";
-            "menu.background" = "#1c1c24";
-            "menu.foreground" = "#cdcdcd";
-            "menu.selectionBackground" = "#333738";
-            "menu.selectionForeground" = "#cdcdcd";
-            "menu.border" = "#252530";
-            "notification.background" = "#1c1c24";
-            "notification.border" = "#252530";
+            "quickInput.background" = "#1e1e1e";
+            "quickInput.foreground" = "#cacccc";
+            "menu.background" = "#1e1e1e";
+            "menu.foreground" = "#cacccc";
+            "menu.selectionBackground" = "#2c2c2d";
+            "menu.selectionForeground" = "#cacccc";
+            "menu.border" = "#212121";
+            "notification.background" = "#1e1e1e";
+            "notification.border" = "#212121";
 
             # scrollbar
-            "scrollbarSlider.background" = "#252530";
-            "scrollbarSlider.hoverBackground" = "#333738";
-            "scrollbarSlider.activeBackground" = "#333738";
+            "scrollbarSlider.background" = "#212121";
+            "scrollbarSlider.hoverBackground" = "#2c2c2d";
+            "scrollbarSlider.activeBackground" = "#2c2c2d";
 
             # terminal
-            "terminal.background" = "#141415";
-            "terminal.foreground" = "#cdcdcd";
-            "terminal.ansiBlack" = "#141415";
-            "terminal.ansiRed" = "#d8647e";
-            "terminal.ansiGreen" = "#7fa563";
-            "terminal.ansiYellow" = "#e8b589";
-            "terminal.ansiBlue" = "#6e94b2";
-            "terminal.ansiMagenta" = "#bb9dbd";
-            "terminal.ansiCyan" = "#86bece";
-            "terminal.ansiWhite" = "#cdcdcd";
-            "terminal.ansiBrightBlack" = "#606079";
-            "terminal.ansiBrightRed" = "#d8647e";
-            "terminal.ansiBrightGreen" = "#7fa563";
-            "terminal.ansiBrightYellow" = "#e8b589";
-            "terminal.ansiBrightBlue" = "#6e94b2";
-            "terminal.ansiBrightMagenta" = "#bb9dbd";
-            "terminal.ansiBrightCyan" = "#86bece";
-            "terminal.ansiBrightWhite" = "#cdcdcd";
+            "terminal.background" = "#101315";
+            "terminal.foreground" = "#cacccc";
+            # solitude ANSI palette (kitty colors.toml)
+            "terminal.ansiBlack" = "#101315";
+            "terminal.ansiRed" = "#565d60";
+            "terminal.ansiGreen" = "#9fa5a9";
+            "terminal.ansiYellow" = "#d9dbdc";
+            "terminal.ansiBlue" = "#798186";
+            "terminal.ansiMagenta" = "#aeaeae";
+            "terminal.ansiCyan" = "#707070";
+            "terminal.ansiWhite" = "#cbc2be";
+            "terminal.ansiBrightBlack" = "#4b4e55";
+            "terminal.ansiBrightRed" = "#de6145";
+            "terminal.ansiBrightGreen" = "#9fa5a9";
+            "terminal.ansiBrightYellow" = "#c9c2b4";
+            "terminal.ansiBrightBlue" = "#5d6367";
+            "terminal.ansiBrightMagenta" = "#9a9a9a";
+            "terminal.ansiBrightCyan" = "#707070";
+            "terminal.ansiBrightWhite" = "#a5aeb4";
 
             # git
-            "gitDecoration.addedResourceForeground" = "#7fa563";
-            "gitDecoration.modifiedResourceForeground" = "#e8b589";
-            "gitDecoration.deletedResourceForeground" = "#d8647e";
-            "gitDecoration.untrackedResourceForeground" = "#86bece";
+            "gitDecoration.addedResourceForeground" = "#9fa5a9";
+            "gitDecoration.modifiedResourceForeground" = "#c9c2b4";
+            "gitDecoration.deletedResourceForeground" = "#de6145";
+            "gitDecoration.untrackedResourceForeground" = "#798186";
           };
 
           # ---- vague syntax colors ----
           editor.tokenColorCustomizations = {
-            comments = "#606079";
-            strings = "#e8b589";
-            numbers = "#e0a363";
-            keywords = "#6e94b2";
-            types = "#9bb4bc";
-            functions = "#c48282";
-            variables = "#cdcdcd";
+            comments = "#5d6367";
+            strings = "#c9c2b4";
+            numbers = "#d87c4a";
+            keywords = "#798186";
+            types = "#a5aeb4";
+            functions = "#9fa5a9";
+            variables = "#cacccc";
 
             textMateRules = [
-              { scope = "constant"; settings.foreground = "#aeaed1"; }
-              { scope = "constant.language"; settings.foreground = "#b4d4cf"; }
-              { scope = "constant.numeric"; settings.foreground = "#e0a363"; }
-              { scope = "constant.character"; settings.foreground = "#e8b589"; }
-              { scope = "constant.character.escape"; settings.foreground = "#e0a363"; }
-              { scope = "constant.other"; settings.foreground = "#aeaed1"; }
+              { scope = "constant"; settings.foreground = "#d9dbdc"; }
+              { scope = "constant.language"; settings.foreground = "#a5aeb4"; }
+              { scope = "constant.numeric"; settings.foreground = "#d87c4a"; }
+              { scope = "constant.character"; settings.foreground = "#c9c2b4"; }
+              { scope = "constant.character.escape"; settings.foreground = "#d87c4a"; }
+              { scope = "constant.other"; settings.foreground = "#d9dbdc"; }
 
-              { scope = "entity.name.function"; settings.foreground = "#c48282"; }
-              { scope = "entity.name.function.macro"; settings.foreground = "#c48282"; }
-              { scope = "entity.name.type"; settings.foreground = "#9bb4bc"; }
-              { scope = "entity.name.tag"; settings.foreground = "#9bb4bc"; }
-              { scope = "entity.name.label"; settings.foreground = "#c48282"; }
-              { scope = "entity.other.attribute-name"; settings.foreground = "#c3c3d5"; }
-              { scope = "entity.name.namespace"; settings.foreground = "#c3c3d5"; }
+              { scope = "entity.name.function"; settings.foreground = "#9fa5a9"; }
+              { scope = "entity.name.function.macro"; settings.foreground = "#9fa5a9"; }
+              { scope = "entity.name.type"; settings.foreground = "#a5aeb4"; }
+              { scope = "entity.name.tag"; settings.foreground = "#a5aeb4"; }
+              { scope = "entity.name.label"; settings.foreground = "#9fa5a9"; }
+              { scope = "entity.other.attribute-name"; settings.foreground = "#aeaeae"; }
+              { scope = "entity.name.namespace"; settings.foreground = "#aeaeae"; }
 
-              { scope = "keyword.operator"; settings.foreground = "#90a0b5"; }
-              { scope = "storage.type"; settings.foreground = "#9bb4bc"; }
+              { scope = "keyword.operator"; settings.foreground = "#798186"; }
+              { scope = "storage.type"; settings.foreground = "#a5aeb4"; }
 
-              { scope = "support.function"; settings.foreground = "#c48282"; }
-              { scope = "support.function.builtin"; settings.foreground = "#b4d4cf"; }
-              { scope = "support.type"; settings.foreground = "#9bb4bc"; }
-              { scope = "support.type.builtin"; settings.foreground = "#b4d4cf"; }
-              { scope = "support.variable.property"; settings.foreground = "#c3c3d5"; }
+              { scope = "support.function"; settings.foreground = "#9fa5a9"; }
+              { scope = "support.function.builtin"; settings.foreground = "#a5aeb4"; }
+              { scope = "support.type"; settings.foreground = "#a5aeb4"; }
+              { scope = "support.type.builtin"; settings.foreground = "#a5aeb4"; }
+              { scope = "support.variable.property"; settings.foreground = "#aeaeae"; }
 
-              { scope = "variable.language"; settings.foreground = "#b4d4cf"; }
-              { scope = "variable.parameter"; settings.foreground = "#bb9dbd"; }
-              { scope = "variable.function"; settings.foreground = "#c48282"; }
-              { scope = "variable.other.property"; settings.foreground = "#c3c3d5"; }
-              { scope = "variable.other.member"; settings.foreground = "#c3c3d5"; }
+              { scope = "variable.language"; settings.foreground = "#a5aeb4"; }
+              { scope = "variable.parameter"; settings.foreground = "#aeaeae"; }
+              { scope = "variable.function"; settings.foreground = "#9fa5a9"; }
+              { scope = "variable.other.property"; settings.foreground = "#aeaeae"; }
+              { scope = "variable.other.member"; settings.foreground = "#aeaeae"; }
 
-              { scope = "punctuation"; settings.foreground = "#878787"; }
-              { scope = "meta"; settings.foreground = "#c3c3d5"; }
-              { scope = "namespace"; settings.foreground = "#c3c3d5"; }
-              { scope = "preprocessor"; settings.foreground = "#b4d4cf"; }
-              { scope = "meta.preprocessor"; settings.foreground = "#b4d4cf"; }
+              { scope = "punctuation"; settings.foreground = "#7f7f7f"; }
+              { scope = "meta"; settings.foreground = "#aeaeae"; }
+              { scope = "namespace"; settings.foreground = "#aeaeae"; }
+              { scope = "preprocessor"; settings.foreground = "#a5aeb4"; }
+              { scope = "meta.preprocessor"; settings.foreground = "#a5aeb4"; }
 
-              { scope = "markup.heading"; settings.foreground = "#c48282"; }
-              { scope = "markup.bold"; settings.foreground = "#c48282"; }
-              { scope = "markup.italic"; settings.foreground = "#e8b589"; }
-              { scope = "markup.list"; settings.foreground = "#e0a363"; }
-              { scope = "markup.quote"; settings.foreground = "#90a0b5"; }
-              { scope = "markup.link"; settings.foreground = "#7e98e8"; }
-              { scope = "markup.underline.link"; settings.foreground = "#7e98e8"; }
-              { scope = "markup.raw"; settings.foreground = "#e8b589"; }
+              { scope = "markup.heading"; settings.foreground = "#9fa5a9"; }
+              { scope = "markup.bold"; settings.foreground = "#9fa5a9"; }
+              { scope = "markup.italic"; settings.foreground = "#c9c2b4"; }
+              { scope = "markup.list"; settings.foreground = "#d87c4a"; }
+              { scope = "markup.quote"; settings.foreground = "#798186"; }
+              { scope = "markup.link"; settings.foreground = "#798186"; }
+              { scope = "markup.underline.link"; settings.foreground = "#798186"; }
+              { scope = "markup.raw"; settings.foreground = "#c9c2b4"; }
 
-              { scope = "string.escape"; settings.foreground = "#e0a363"; }
-              { scope = "string.regexp"; settings.foreground = "#e8b589"; }
-              { scope = "string.other.link"; settings.foreground = "#7e98e8"; }
+              { scope = "string.escape"; settings.foreground = "#d87c4a"; }
+              { scope = "string.regexp"; settings.foreground = "#c9c2b4"; }
+              { scope = "string.other.link"; settings.foreground = "#798186"; }
             ];
           };
         };

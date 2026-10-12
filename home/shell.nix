@@ -7,7 +7,6 @@
     lazygit
     lazydocker
     fastfetch
-    btop
 
     ffmpeg
     p7zip
@@ -26,6 +25,9 @@
   ];
 
   programs = {
+    # programs.btop (not just the package) so stylix generates its theme
+    btop.enable = true;
+
     tmux = {
       enable = true;
       keyMode = "vi";
@@ -77,7 +79,7 @@
 
   home.file = {
     ".config/fish/config.fish".source = ./files/.config/fish/config.fish;
-    ".config/fish/conf.d/vague_theme.fish".source = ./files/.config/fish/conf.d/vague_theme.fish;
+    ".config/fish/conf.d/solitude_theme.fish".source = ./files/.config/fish/conf.d/solitude_theme.fish;
     ".config/starship/starship.toml".source = ./files/.config/starship/starship.toml;
     ".config/fastfetch/config.jsonc".source = ./files/.config/fastfetch/config.jsonc;
     ".config/fastfetch/logo.txt".source = ./files/.config/fastfetch/logo.txt;

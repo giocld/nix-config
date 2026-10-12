@@ -7,16 +7,16 @@ disabled = true
 disabled = true
 
 [character]
-success_symbol = "[󰆹](bold #a89984)"
-error_symbol = "[󰆹](bold #a0443d)"
-vicmd_symbol = "[](bold #504a45)"
+success_symbol = "[󰆹](bold #9fa5a9)"
+error_symbol = "[󰆹](bold #de6145)"
+vicmd_symbol = "[](bold #4b4e55)"
 
 [cmd_duration]
 
 [conda]
 
 [directory]
-style = "bold #796d62"
+style = "bold #798186"
 truncation_length = 3
 
 [dotnet]
@@ -33,7 +33,7 @@ symbol = " "
 
 [git_branch]
 symbol = " "
-style = "bold #655b54"
+style = "bold #5d6367"
 
 [git_commit]
 disabled = false
@@ -43,7 +43,7 @@ commit_hash_length = 4
 disabled = true
 
 [git_status]
-style = "bold #6e645b"
+style = "bold #7f7f7f"
 conflicted = "=${count}"
 ahead = "⇡${count}"
 behind = "⇣${count}"
@@ -62,7 +62,7 @@ disabled = true
 symbol = " "
 
 [hostname]
-style = "#504a45"
+style = "#4b4e55"
 
 [jobs]
 
@@ -122,5 +122,5 @@ disabled = true
 
 [username]
 disabled = false
-style_user = "#655b54"
-style_root = "#a0443d"
+style_user = "#5d6367"
+style_root = "#de6145"

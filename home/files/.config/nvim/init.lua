@@ -48,5 +48,6 @@ vim.api.nvim_create_autocmd("ColorScheme", {
 -- colorscheme settings (after highlight registration, so the initial
 -- ColorScheme event applies the custom cursor/highlight colors above)
 local color_scheme = require("colorschemes")
-vim.cmd.colorscheme("vague")
+-- ashen: the nvim colorscheme shipped by omarchy-solitude-theme
+vim.cmd.colorscheme("ashen")
 

@@ -17,8 +17,9 @@ in
       };
 
       config = {
-        # Filename must match the theme file in ~/.config/vesktop/themes exactly.
-        enabledThemes = lib.mkForce [ "vague.theme.css" ];
+        # nixcord generates ~/.config/vesktop/themes/stylix.theme.css from the
+        # stylix palette automatically — filename must match exactly.
+        enabledThemes = lib.mkForce [ "stylix.theme.css" ];
         plugins = {
           gifPaste = {
             enable = true;
