@@ -2,6 +2,26 @@
 
 let
   colors = config.lib.stylix.colors.withHashtag;
+
+  # SUPER + ALT + T: toggle the IdeaPad touchscreen (palm rejection while
+  # inking); the pen digitizer is unaffected. Hyprland 0.56 with the Lua
+  # config system rejects `hyprctl keyword`, so runtime device config goes
+  # through `hl.device`. A state file tracks the toggle across invocations.
+  touch-toggle = pkgs.writeShellScriptBin "touch-toggle" ''
+    dev="wacom-hid-53ec-finger"
+    state="''${XDG_STATE_HOME:-$HOME/.local/state}/touchscreen-disabled"
+    if [[ -f "$state" ]]; then
+      rm -f "$state"
+      hyprctl eval "hl.device({ name = '$dev', enabled = true })" >/dev/null
+      msg="touch ON"
+    else
+      mkdir -p "$(dirname "$state")"
+      : > "$state"
+      hyprctl eval "hl.device({ name = '$dev', enabled = false })" >/dev/null
+      msg="touch OFF (pen mode)"
+    fi
+    notify-send -t 1500 "Touchscreen" "$msg"
+  '';
 in
 {
   home.packages = with pkgs; [
@@ -14,7 +34,11 @@ in
     bluetui
     impala
     proton-vpn
+    libnotify
+    touch-toggle
   ];
+
+
 
   # Cat animation for waybar (sits next to the clock); colored #ccbe9b via CSS.
   home.file.".local/bin/catloop.sh" = {
@@ -408,6 +432,14 @@ in
           _args = [
             "SUPER + E"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("thunar")'')
+          ];
+        }
+
+        # SUPER + ALT + T: toggle touchscreen (palm rejection while inking)
+        {
+          _args = [
+            "SUPER + ALT + T"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
           ];
         }
 
