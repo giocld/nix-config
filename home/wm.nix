@@ -27,15 +27,36 @@ let
   # right: Rnote (drawn). Both live in special:sketch, toggled as one view
   # over the browser. SUPER + ALT + C captures a drawn unit and appends it
   # as an image block into today's note (see note-capture).
+  # SUPER + ALT + D: notebook spread BESIDE what you're reading — no
+  # overlay, no fullscreen takeover. First press: nvim (typed) + Rnote
+  # (drawn) tile onto the current workspace next to the browser (the
+  # scrolling layout arranges them as columns). Press again: both windows
+  # are stashed on a hidden workspace, kept alive — no kills, no data
+  # loss; press again to bring them back exactly where they were.
   notebook = pkgs.writeShellScriptBin "notebook" ''
-    if ! pgrep -x rnote >/dev/null 2>&1; then
+    stash="notebook-stash"
+    state="''${XDG_STATE_HOME:-$HOME/.local/state}/notebook-state"
+    aw=$(hyprctl activeworkspace | head -1 | sed 's/.*(\([^)]*\)).*/\1/')
+    na=$(hyprctl clients | awk '/^Window/{a=$2} /class: notevim/{print a}' | head -1)
+    ra=$(hyprctl clients | awk '/^Window/{a=$2} /class: com[.]github[.]flxzt[.]rnote/{print a}' | head -1)
+
+    if [[ -z "$na" || -z "$ra" ]]; then
       mkdir -p "$HOME/notes/attachments"
-      kitty --title notevim -e nvim "$HOME/notes/$(date +%F).md" >/dev/null 2>&1 &
-      sleep 0.5
-      nohup ${pkgs.rnote}/bin/rnote >/dev/null 2>&1 &
-      sleep 1
+      [[ -z "$na" ]] && kitty --class notevim -e nvim "$HOME/notes/$(date +%F).md" >/dev/null 2>&1 &
+      [[ -z "$ra" ]] && nohup rnote >/dev/null 2>&1 &
+      echo open >"$state"
+      exit 0
     fi
-    hyprctl dispatch togglespecialworkspace sketch
+
+    if [[ "$(cat "$state" 2>/dev/null)" == "stashed" ]]; then
+      [[ -n "$na" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$na\", workspace = \"$aw\", follow = true })" >/dev/null
+      [[ -n "$ra" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$ra\", workspace = \"$aw\", follow = true })" >/dev/null
+      echo open >"$state"
+    else
+      [[ -n "$na" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$na\", workspace = \"$stash\", follow = false })" >/dev/null
+      [[ -n "$ra" ]] && hyprctl eval "hl.dsp.window.move({ window = \"$ra\", workspace = \"$stash\", follow = false })" >/dev/null
+      echo stashed >"$state"
+    fi
   '';
 
   # SUPER + ALT + C: capture a drawn unit — drag a rectangle with the pen
@@ -67,6 +88,8 @@ in
     libnotify
     touch-toggle
     rnote
+    notebook
+    note-capture
   ];
 
 
@@ -391,17 +414,6 @@ in
           no_anim = true;
         }
 
-        # Notebook spread (SUPER + ALT + D): typed side + drawn side.
-        {
-          name = "notebook-typed";
-          match = { title = "^notevim$"; };
-          workspace = "special:sketch";
-        }
-        {
-          name = "notebook-drawn";
-          match = { class = "^[Rr]note$"; };
-          workspace = "special:sketch";
-        }
       ];
 
       # 3-finger horizontal swipe switches workspaces
