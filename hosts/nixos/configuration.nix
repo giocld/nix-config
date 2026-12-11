@@ -380,9 +380,9 @@
 
     trusted-public-keys = [
       "anyrun.cachix.org-1:pqBobmOjI7nKlsUMV25u9QHa9btJK65/C8vnO3p346s="
-      "devenv.cachix.org-1:w1cLUi8Q3a55ra3m8JWzmPaNVQ9mMNTsAStLze3ZGo8="
+      "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
       "hydra.nixos.org-1:CNHJZBh9K4tP3EKF6FkkgeVYsS3ohTl+oS0Qa8bezVs="
-      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8ZY7bkqOicIy2PD0TVMhN3rdw="
+      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
 
     trusted-users = [
