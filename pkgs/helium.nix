@@ -1,11 +1,11 @@
 {lib, stdenv, fetchurl, makeWrapper, autoPatchelfHook, libsForQt5, cairo, pango, at-spi2-core, cups, libgbm, libGL, nss, nspr, alsa-lib, libXdamage, libXrandr}:
 stdenv.mkDerivation rec {
   pname = "helium";
-  version = "0.15.3.1";
+  version = "0.23.1.1";
 
   src = fetchurl {
     url = "https://github.com/imputnet/helium-linux/releases/download/${version}/helium-${version}-x86_64_linux.tar.xz";
-    sha256 = "sha256-IEYWTZ48ioufDCdzXgGy/TZw3dHh45mqZuPW0j3DoYY=";
+    sha256 = "sha256-LCA5bPq+nVVFA/bHVLfWRuAV2fJgeAsJVl79h2xsV50=";
   };
 
   nativeBuildInputs = [

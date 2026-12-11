@@ -305,9 +305,9 @@ in
   home.packages = with pkgs; [
     zed-editor
     opencode
-    jetbrains.idea
+    claude-code
+    intellij-idea
     pi
-    omp
 
     pyright
     ruff
@@ -325,13 +325,79 @@ in
 
     git
     gcc
+    cargo
+    rustc
+    cmake
+    pkg-config
     ripgrep
     fd
+
+    # Runtimes / language tooling not covered by the LSPs above
+    python3
+    uv
+    nodejs_22
+    typescript
+    eslint
+
+    # Rust toolchain extras (cargo fmt / cargo clippy)
+    rustfmt
+    clippy
+
+    # C/C++ debuggers and build backend. The clang *compiler* is deliberately
+    # not installed here: its wrapper ships bin/ld.gold, which collides with
+    # gcc's in the Home Manager buildEnv. Use `clang` from a project devShell
+    # (e.g. `pkgs.mkShell { packages = [ pkgs.clang ]; }`) when needed;
+    # clangd/clang-format still come from clang-tools above.
+    gdb
+    lldb
+    ninja
+
+    # Git quality of life
+    delta
+    git-lfs
+
+    # Shell / config scripting: jq for hyprctl -j, shellcheck for the
+    # hand-written scripts, stylua now that the Hyprland config is Lua
+    jq
+    yq-go
+    shellcheck
+    shfmt
+    stylua
+
+    # General dev utilities
+    just
+    hyperfine
+    wget
+    tree
+    sqlite
+    ncdu
+    openssl
+
+    # CI / container tooling
+    act
+    hadolint
+
+    # JVM build tools (the JDK itself is in apps.nix)
+    gradle
+    maven
+
+    # Nix workflow: comma + nix-index for one-off runs, nix-tree for
+    # closure sizes, statix/deadnix for linting this repo
+    comma
+    nix-index
+    nix-tree
+    statix
+    deadnix
+
+    # Go extras (go/gopls are above)
+    gotools
+    golangci-lint
   ];
 
   home.file = {
     ".config/nvim".source = ./files/.config/nvim;
     ".config/zed/settings.json".source = ./files/.config/zed/settings.json;
+    ".config/zed/keymap.json".source = ./files/.config/zed/keymap.json;
     ".config/zed/themes/vague.json".source = ./files/.config/zed/themes/vague.json;
     ".local/bin/nvim-python3" = {
       executable = true;
@@ -359,7 +425,7 @@ in
       if [ "$(${pkgs.patchelf}/bin/patchelf --print-interpreter "$server" 2>/dev/null)" = "/lib64/ld-linux-x86-64.so.2" ]; then
         ${pkgs.patchelf}/bin/patchelf \
           --set-interpreter ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 \
-          --add-rpath ${lib.makeLibraryPath [ pkgs.openssl_3 pkgs.gcc.cc.lib pkgs.glibc ]} \
+          --add-rpath ${lib.makeLibraryPath [ pkgs.openssl pkgs.gcc.cc.lib pkgs.glibc ]} \
           "$server"
       fi
     done

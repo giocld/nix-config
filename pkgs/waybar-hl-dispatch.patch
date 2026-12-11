@@ -1,0 +1,44 @@
+diff --git a/include/modules/hyprland/workspace.hpp b/include/modules/hyprland/workspace.hpp
+index 1d80d33..ea4f28f 100644
+--- a/include/modules/hyprland/workspace.hpp
++++ b/include/modules/hyprland/workspace.hpp
+@@ -35,6 +35,15 @@ class Workspace {
+ 
+   int id() const { return m_id; };
+   std::string name() const { return m_name; };
++  // Escapes a workspace name for embedding in a single-quoted Lua string.
++  std::string escapedName() const {
++    std::string out;
++    for (char c : m_name) {
++      if (c == '\\' || c == '\'') out.push_back('\\');
++      out.push_back(c);
++    }
++    return out;
++  };
+   std::string output() const { return m_output; };
+   bool isActive() const { return m_isActive; };
+   bool isSpecial() const { return m_isSpecial; };
+diff --git a/src/modules/hyprland/workspace.cpp b/src/modules/hyprland/workspace.cpp
+index 4cdd891..a61ab56 100644
+--- a/src/modules/hyprland/workspace.cpp
++++ b/src/modules/hyprland/workspace.cpp
+@@ -73,13 +73,17 @@ bool Workspace::handleClicked(GdkEventButton* bt) const {
+         if (m_workspaceManager.moveToMonitor()) {
+           m_ipc.getSocket1Reply("dispatch focusworkspaceoncurrentmonitor " + std::to_string(id()));
+         } else {
+-          m_ipc.getSocket1Reply("dispatch workspace " + std::to_string(id()));
++          // hyprland.lua evaluates `dispatch <args>` as Lua
++          // (`hl.dispatch(<args>)`), so a raw `workspace <id>` is a syntax
++          // error. Send a proper dispatcher object instead.
++          m_ipc.getSocket1Reply("dispatch hl.dsp.focus({ workspace = " + std::to_string(id()) + " })");
+         }
+       } else if (!isSpecial()) {  // named (this includes persistent)
+         if (m_workspaceManager.moveToMonitor()) {
+           m_ipc.getSocket1Reply("dispatch focusworkspaceoncurrentmonitor name:" + name());
+         } else {
+-          m_ipc.getSocket1Reply("dispatch workspace name:" + name());
++          m_ipc.getSocket1Reply(std::string("dispatch hl.dsp.focus({ workspace = '") +
++                                 escapedName() + "' })");
+         }
+       } else if (id() != -99) {  // named special
+         m_ipc.getSocket1Reply("dispatch togglespecialworkspace " + name());

@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Wi-Fi picker for the waybar network module: fresh scan, fuzzel dmenu box
+# like the sound/battery menus, connect with nmcli. A network that needs a
+# key gets one (masked) zenity password dialog.
+
+list=$(timeout 20 nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list --rescan yes 2>/dev/null) \
+  || list=$(nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list 2>/dev/null)
+
+declare -A sig sec act
+while IFS= read -r line; do
+  [ -z "$line" ] && continue
+  inuse=${line%%:*}
+  rest=${line#*:}
+  security=${rest##*:}
+  rest=${rest%:*}
+  signal=${rest##*:}
+  ssid=${rest%:*}
+  ssid=${ssid//\\:/:}
+  [ -z "$ssid" ] && continue
+  if [ -z "${sig[$ssid]+x}" ] || [ "$signal" -gt "${sig[$ssid]}" ]; then
+    sig[$ssid]=$signal
+    sec[$ssid]=$security
+    act[$ssid]=$inuse
+  fi
+done <<< "$list"
+
+# Strongest signal first.
+mapfile -t order < <(
+  for s in "${!sig[@]}"; do
+    printf "%s\t%s\n" "${sig[$s]}" "$s"
+  done | sort -rn | cut -f2-
+)
+
+labels=()
+declare -A pick
+for s in "${order[@]}"; do
+  mark="    "
+  [ "${act[$s]}" = "*" ] && mark="[*] "
+  security=${sec[$s]:-}
+  [ -z "$security" ] && security="open"
+  label="$mark$s  ${sig[$s]}%  $security"
+  labels+=("$label")
+  pick["$label"]="$s"
+done
+
+if [ ${#labels[@]} -eq 0 ]; then
+  notify-send "Wi-Fi" "No networks found"
+  exit 0
+fi
+
+chosen=$(printf "%s\n" "${labels[@]}" | fuzzel --dmenu --prompt "wifi: " --lines 10 --width 40 || true)
+[ -z "$chosen" ] && exit 0
+ssid=${pick["$chosen"]:-}
+[ -z "$ssid" ] && exit 0
+security=${sec[$ssid]:-}
+
+connect() {
+  local args=(device wifi connect "$ssid")
+  if [ -n "${1:-}" ]; then
+    args+=(password "$1")
+  fi
+  timeout 40 nmcli "${args[@]}"
+}
+
+fail() {
+  notify-send -u critical "Wi-Fi" "Failed: $(printf "%s" "$1" | tail -n1)"
+  exit 0
+}
+
+# Saved profile or open network: no password needed.
+if out=$(connect 2>&1); then
+  notify-send -t 3000 "Wi-Fi" "Connected to $ssid"
+  exit 0
+fi
+
+# Open network that still failed: nothing to type.
+[ -z "$security" ] && fail "$out"
+
+password=$(zenity --password --title="Wi-Fi: $ssid" 2>/dev/null) || exit 0
+[ -z "$password" ] && exit 0
+
+if out=$(connect "$password" 2>&1); then
+  notify-send -t 3000 "Wi-Fi" "Connected to $ssid"
+else
+  # Drop the keyless profile the failed first attempt may have created.
+  nmcli connection delete id "$ssid" >/dev/null 2>&1 || true
+  fail "$out"
+fi

@@ -2,11 +2,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "magnitude";
-  version = "0.0.11";
+  version = "0.0.15";
 
   src = fetchurl {
       url = "https://registry.npmjs.org/@magnitudedev/cli/-/cli-${finalAttrs.version}.tgz";
-      hash = "sha512-iTCQQ/dBboQBf0V1X/nnx0jLmxv2dKElAN6vNgL1lRVVHPhhGeZQC0WO4u2ByuCjKCIvGvyiqU69+5UVZZg/Sw==";
+      hash = "sha512-KAXrBwTjHQp9rtUtUrPvtW/ly8elVyWdbYacQLkVTeHhWey/WC1seFmSTeDNiqIl4LztzYs01Y7lbHPUJxinvA==";
     };
 
   # npm tarballs unpack to a top-level `package/` directory.

@@ -3,11 +3,18 @@
 {
   imports = [
     ./hardware-configuration.nix
+    ./tuning.nix
   ];
 
   boot.loader = {
     efi.canTouchEfiVariables = true;
-    systemd-boot.enable = true;
+    systemd-boot = {
+      enable = true;
+      # 256M ESP: each generation's kernel+initrd is ~27M, so keep few.
+      configurationLimit = 5;
+      # Best resolution the firmware offers; only visible when holding Space.
+      consoleMode = "max";
+    };
     timeout = 0;
   };
 
@@ -18,32 +25,57 @@
     # pages: the scatter-gather display path can wedge the whole resume on
     # Krackan Point (Ryzen AI 3xx) s2idle. Free workaround, no visible cost.
     "amdgpu.sg_display=0"
+    # Don't keep the ACPI BGRT (Lenovo firmware logo) on the framebuffer.
+    "bgrt_disable"
+    # Suppress boot text flashes between firmware, kernel and Plymouth.
+    "vt.global_cursor_default=0"
+    "udev.log_level=3"
+    "systemd.show_status=0"
+    # Use the firmware framebuffer for the splash immediately instead of
+    # waiting for amdgpu (which only appears from udev coldplug ~6s in).
+    "plymouth.use-simpledrm=1"
   ];
+
+  # Errors only on the console (default is 4); Plymouth covers the rest.
+  boot.consoleLogLevel = 3;
+
+  # No disk swap partition (and suspend is disabled anyway) — use compressed
+  # RAM instead. 14GiB RAM with zstd ~3:1 gives useful headroom before OOM.
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+    algorithm = "zstd";
+    priority = 100;
+  };
 
   boot.plymouth.enable = true;
   stylix.targets.plymouth = {
-    logo = assets.none;
-    logoAnimated = false;
+    logo = assets.boot;
+    logoAnimated = true;
   };
 
   console.keyMap = lib.mkForce "us";
 
   networking.hostName = "nixos";
   networking.firewall.checkReversePath = "loose";
+  # LocalSend: single port for both transfer and multicast discovery
+  # (224.0.0.167:53317).
+  networking.firewall.allowedTCPPorts = [ 53317 ];
+  networking.firewall.allowedUDPPorts = [ 53317 ];
   networking.networkmanager = {
     enable = true;
     wifi.backend = "iwd";
+    # Tested 2026-10-18: powersave off -> 258 to 286Mbit/s, ping jitter
+    # 7.5ms to 0.5ms. Costs a bit more idle battery.
+    wifi.powersave = false;
   };
   networking.wireless.iwd = {
     enable = true;
     settings.Settings.AlwaysRandomizeAddress = true;
   };
 
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-    options = "--delete-older-than 14d";
-  };
+  # GC is handled by programs.nh.clean (keep-since 4d, keep 3); enabling
+  # nix.gc as well would just have two timers fighting over the same job.
 
   time.timeZone = "Europe/Athens";
 
@@ -60,12 +92,26 @@
     LC_TIME = "en_GB.UTF-8";
   };
 
-  hardware.graphics.enable = true;
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true; # Steam / Wine / Proton 32-bit games need 32-bit Mesa+Vulkan
+  };
+  # OpenCL via ROCm (gfx1150/1151 supported). Pulls clr + icd.
+  hardware.amdgpu.opencl.enable = true;
   hardware.uinput.enable = true;
+
+  # iio-sensor-proxy: exposes the accelerometer on the system bus for
+  # iio-hyprland (auto-rotate of the touchscreen display).
+  hardware.sensor.iio.enable = true;
+
   hardware.bluetooth.enable = true;
 
   security.rtkit.enable = true;
   security.sudo.wheelNeedsPassword = false;
+
+  # Hyprlock authenticates through its own PAM service; without this it
+  # locks the session but never accepts the password.
+  security.pam.services.hyprlock = { };
 
   services.pipewire = {
     enable = true;
@@ -73,6 +119,10 @@
     alsa.support32Bit = true;
     pulse.enable = true;
   };
+
+  services.speechd.enable = false;
+
+  services.journald.settings.Journal.SystemMaxUse = "500M";
 
   services.logind.settings.Login = {
     HandlePowerKey = "ignore";
@@ -107,7 +157,36 @@
 
     # Provide /lib64/ld-linux-x86-64.so.2 so unpatched prebuilt binaries
     # (e.g. magnitude-cli downloaded by the magnitude launcher) can run.
-    nix-ld.enable = true;
+    nix-ld = {
+      enable = true;
+
+      # Global runtime libraries for unpatched prebuilt Linux apps/games,
+      # notably SDL2-based games such as Ren'Py titles. These populate
+      # NIX_LD_LIBRARY_PATH so SDL can dlopen X11/Wayland/OpenGL/audio
+      # backends without a per-game wrapper.
+      libraries = with pkgs; [
+        alsa-lib
+        dbus
+        flac
+        libGL
+        libdecor
+        libogg
+        libpulseaudio
+        libvorbis
+        libx11
+        libxcb
+        libxcursor
+        libxext
+        libxfixes
+        libxi
+        libxkbcommon
+        libxrandr
+        opusfile
+        pipewire
+        systemd
+        wayland
+      ];
+    };
 
     fuse.userAllowOther = true;
 
@@ -203,15 +282,25 @@
 
   systemd.services.watt.environment.WATT_CONFIG = "/etc/watt.toml";
 
+  # Home Manager activation runs before the user session bus exists, and its
+  # `dconfSettings` step starts a throwaway dbus-run-session that bus-activates
+  # org.gtk.vfs.Daemon. Without XDG_RUNTIME_DIR, gvfsd-fuse then falls back to
+  # the legacy $HOME/.gvfs and dies mid-init, leaving a dead FUSE mount that
+  # breaks listing $HOME in Nautilus ("Transport endpoint is not connected").
+  systemd.services."home-manager-gio".environment.GVFS_DISABLE_FUSE = "1";
+
   services = {
     blueman.enable = true;
     gvfs.enable = true;
     tumbler.enable = true;
   };
 
+  # Suwayomi: manga reader server (Mihon/Tachiyomi extensions), bundled WebUI
+  # at http://localhost:4567
+  services.suwayomi-server.enable = true;
+
   xdg.portal = {
     enable = true;
-    extraPortals = [ pkgs.xdg-desktop-portal-hyprland ];
     config.common.default = "hyprland";
   };
 
@@ -275,6 +364,8 @@
   };
 
   nix.settings = {
+    auto-optimise-store = true;
+
     experimental-features = [
       "flakes"
       "nix-command"
@@ -305,13 +396,22 @@
   stylix = {
     enable = true;
 
+    # Stylix's release metadata lags nixpkgs/HM 27.05; we track nixpkgs via
+    # follows, so the mismatch check only produces noise.
+    enableReleaseChecks = false;
+
+    # Stylix has no KDE Qt backend ("kde" platform is unsupported). Plasma's
+    # look is owned by plasma-manager + the panel colorizer in home/kde.nix.
+    targets.qt.enable = false;
+
     # Solitude (omarchy-solitude-theme): muted grey-blue dark palette + its
     # starry mountaineer wallpaper. desk.png is kept as a fallback in assets.
     image = assets.solitude;
 
     polarity = "dark";
 
-    base16Scheme = assets.solitude-scheme;
+    # Same Solitude palette, scaled ~14% darker across every base16 slot.
+    base16Scheme = assets.solitude-dark;
 
     cursor = {
       size = 22;
@@ -378,6 +478,11 @@
           mode = "preferred";
           position = "auto";
           scale = 1;
+
+          # The panel's EDID advertises 10 bpc (and HDR), but Hyprland
+          # otherwise defaults to 8-bit and warns that wide color gamut is
+          # enabled while the display is not in 10-bit mode.
+          bitdepth = 10;
         }
       ];
 
@@ -394,25 +499,9 @@
         { workspace = "10"; monitor = "eDP-1"; }
       ];
 
-      config = {
-        decoration = lib.mkForce {
-          rounding = 1;
-
-          active_opacity = 0.85;
-          inactive_opacity = 0.80;
-
-          shadow = {
-            enabled = false;
-          };
-
-          blur = {
-            enabled = true;
-            size = 6;
-            passes = 2;
-            vibrancy = 0.2;
-          };
-        };
-      };
+      # NOTE: window decoration lives in home/wm.nix (single source of
+      # truth). Don't re-add an override here; it would silently shadow
+      # the wm.nix values.
     };
   };
 
@@ -424,6 +513,10 @@
     "/share/soundfonts"
   ];
 
+  boot.tmp.useTmpfs = true;
+
+  services.fwupd.enable = true;
+
   environment.systemPackages = with pkgs; [
     networkmanager
     iw
@@ -433,11 +526,27 @@
     podman-tui
     dive
     devenv
+    android-tools
 
     soundfont-fluid
 
     swayosd
     obs-studio
+
+    # Observability: thermals / freq / SSD / GPU / USB / video accel
+    lm_sensors
+    linuxPackages.cpupower
+    smartmontools
+    nvme-cli
+    vulkan-tools
+    mesa-demos
+    usbutils
+    libva-utils
+
+    # GPU compute verify
+    clinfo
+    rocmPackages.rocminfo
+    rocmPackages.rocm-smi
   ];
 
   system.stateVersion = "24.11";

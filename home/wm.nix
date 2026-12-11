@@ -1,4 +1,11 @@
-{ config, lib, username, terminal, pkgs, ... }:
+{
+  config,
+  lib,
+  username,
+  terminal,
+  pkgs,
+  ...
+}:
 
 let
   colors = config.lib.stylix.colors.withHashtag;
@@ -23,6 +30,19 @@ let
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
 
+  # Hyprlock single-instance wrapper. The keybind and swayidle may race, and
+  # hyprlock exits with an error when an instance already holds the lock.
+  lock = pkgs.writeShellScriptBin "lock" ''
+    pidof hyprlock >/dev/null 2>&1 || exec ${pkgs.hyprlock}/bin/hyprlock "$@"
+  '';
+
+  # SUPER + C: pick a clipboard-history entry in anyrun (stdin plugin) and
+  # copy it. An empty pick (Esc) leaves the clipboard untouched.
+  clip-picker = pkgs.writeShellScriptBin "clip-picker" ''
+    selection="$(cliphist list | anyrun --plugins libstdin.so)"
+    [[ -n "$selection" ]] && cliphist decode <<<"$selection" | wl-copy
+  '';
+
 in
 {
   home.packages = with pkgs; [
@@ -36,10 +56,16 @@ in
     impala
     proton-vpn
     libnotify
+    zenity
+    playerctl
+    curl
+    wireguard-tools
+    procps
+    iio-hyprland
     touch-toggle
+    lock
+    clip-picker
   ];
-
-
 
   # Cat animation for waybar (sits next to the clock); colored base06 via CSS.
   home.file.".local/bin/catloop.sh" = {
@@ -55,11 +81,36 @@ in
     executable = true;
   };
 
+  # Keyboard layout picker (anyrun stdin plugin: fuzzy search, same as
+  # clip-picker); opened by clicking the waybar language module.
+  home.file.".local/bin/layout-menu" = {
+    source = ./files/.local/bin/layout-menu;
+    executable = true;
+  };
+
+  # Wi-Fi picker (anyrun stdin plugin); clicked from the waybar wifi module.
+  home.file.".local/bin/wifi-menu" = {
+    source = ./files/.local/bin/wifi-menu;
+    executable = true;
+  };
+
   # Waycat font: maps the catloop.sh letters (A–E running, G–N sleeping)
   # to animated cat frames. Required for the cat to render at all.
   home.file.".local/share/fonts/Waycat.ttf" = {
     source = ./files/.local/share/fonts/Waycat.ttf;
   };
+
+  # Hyprstellar hyprlock theme: geometry as-is, but recolored to the Solitude
+  # palette and Monocraft in wm.nix (see programs.hyprlock.extraConfig).
+  # (Its PNG assets were unused and have been removed.)
+
+  home.file.".config/hypr/hyprlock/battery.sh" = {
+    source = ./files/.config/hypr/hyprlock/battery.sh;
+    executable = true;
+  };
+
+  # Lock-screen dashboard scripts (CPU/RAM, VPN, now playing, weather).
+  home.file.".config/hypr/hyprlock/widgets".source = ./files/.config/hypr/hyprlock/widgets;
 
   services = {
     swayosd = {
@@ -67,25 +118,87 @@ in
       stylePath = ./files/.config/swayosd/style.css;
     };
 
-    dunst = {
+    # Hyprstellar's notification setup (control center + popups). SwayNC owns
+    # org.freedesktop.Notifications, so dunst must stay disabled.
+    swaync = {
       enable = true;
 
-      settings = {
-        global = {
-          frame_width = 8;
-          offset = "10x10";
-        };
+      settings = builtins.fromJSON (builtins.readFile ./files/.config/swaync/config.json);
 
-        # Spotify sends a "now playing" notification on every track change.
-        # DeltaTune shows the current song instead, so ignore these.
-        "ignore-spotify-nowplaying" = {
-          appname = "Spotify";
-          skip_display = true;
-        };
-      };
+      # The Hyprstellar CSS is written for pywal's @foreground/@colorN names.
+      # Feed it the Stylix (Solitude) palette instead of pywal.
+      style =
+        let
+          c = config.lib.stylix.colors.withHashtag;
+        in
+        ''
+          @define-color foreground ${c.base05};
+          @define-color background ${c.base00};
+          @define-color cursor ${c.base05};
+          @define-color color0 ${c.base00};
+          @define-color color1 ${c.base01};
+          @define-color color2 ${c.base09};
+          @define-color color3 ${c.base0A};
+          @define-color color4 ${c.base0D};
+          @define-color color5 ${c.base04};
+          @define-color color6 ${c.base0C};
+          @define-color color7 ${c.base05};
+          @define-color color8 ${c.base03};
+          @define-color color9 ${c.base08};
+          @define-color color10 ${c.base0B};
+          @define-color color11 ${c.base0A};
+          @define-color color12 ${c.base0D};
+          @define-color color13 ${c.base0D};
+          @define-color color14 ${c.base0C};
+          @define-color color15 ${c.base07};
+        ''
+        + builtins.readFile ./files/.config/swaync/style/notifications.css
+        + builtins.readFile ./files/.config/swaync/style/control-center.css;
     };
 
     cliphist.enable = true;
+  };
+
+  # Touchscreen extras: auto-rotation from the IIO accelerometer, riding
+  # graphical-session.target like the other session services (the
+  # nixos-fake-graphical-session target brings it up).
+  systemd.user.services = {
+    # These belong to the Hyprland session. /run/user/<uid>/hypr only exists
+    # while Hyprland is running, so Plasma skips them (swaync otherwise
+    # D-Bus-activates itself on every notification and takes over
+    # org.freedesktop.Notifications from plasmashell).
+    swaync.Unit.ConditionPathIsDirectory = [ "%t/hypr" ];
+    hyprpaper.Unit.ConditionPathIsDirectory = [ "%t/hypr" ];
+
+    iio-hyprland = {
+      Unit = {
+        Description = "Auto-rotate the internal display (IIO accelerometer)";
+        After = [ "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
+      };
+      Service = {
+        # iio-hyprland drives Hyprland's own display config. Under Plasma
+        # there is no Hyprland socket, so wait briefly for one and then exit
+        # cleanly instead of crash-looping against a missing compositor.
+        ExecStart = "${pkgs.writeShellScript "iio-hyprland-guard" ''
+          for _ in $(seq 1 20); do
+            if "${pkgs.hyprland}/bin/hyprctl" monitors >/dev/null 2>&1; then
+              exec "${pkgs.iio-hyprland}/bin/iio-hyprland"
+            fi
+            sleep 0.5
+          done
+
+          echo "iio-hyprland: no Hyprland session found, not starting" >&2
+          exit 0
+        ''}";
+        Restart = "on-failure";
+        RestartSec = 2;
+        # It shells out to `hyprctl monitors -j | jq` and rotates via
+        # `hyprctl eval` (Hyprland 0.56 Lua config); both must be on PATH.
+        Environment = "PATH=${pkgs.jq}/bin:${pkgs.hyprland}/bin:/run/current-system/sw/bin";
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
   };
 
   programs = {
@@ -121,6 +234,7 @@ in
 
         modules-left = [
           "hyprland/workspaces"
+          "hyprland/language"
         ];
 
         modules-center = [
@@ -129,7 +243,6 @@ in
         ];
 
         modules-right = [
-          "network#vpn"
           "network#wifi"
           "pulseaudio"
           "battery"
@@ -137,13 +250,19 @@ in
         ];
 
         "hyprland/workspaces" = {
+          # Pin tiles 1-5 on every monitor (keys are monitor names / "*",
+          # NOT workspace ids). Clicking a tile switches to it; waybar 0.16
+          # emits the Lua hl.dsp protocol itself when Hyprland is Lua-configured.
           persistent-workspaces = {
-            "1" = [];
-            "2" = [];
-            "3" = [];
-            "4" = [];
-            "5" = [];
+            "*" = 5;
           };
+        };
+
+        # Follow the internal keyboard only: other devices (e.g. the
+        # Bluetooth "(avrcp)" keyboard) break waybar's layout-event parsing.
+        "hyprland/language" = {
+          keyboard-name = "at-translated-set-2-keyboard";
+          on-click = "/home/${username}/.local/bin/layout-menu";
         };
 
         clock = {
@@ -160,23 +279,22 @@ in
           tooltip = true;
         };
 
-        "network#vpn" = {
-          interface = "proton0";
-          format = "";
-          format-disconnected = "*";
-          tooltip = false;
-        };
-
+        # Icon status: text labels looked bad twice (plain, then two-tone).
+        # Glyphs come from the nerd-patched Monocraft, same family as the text.
         "network#wifi" = {
           interface = "wlan0";
-          format-linked = "";
-          format-ethernet = "";
-          format-disconnected = "";
-          format-wifi = "{signalStrength}%";
+          format-linked = "eth";
+          format-ethernet = "eth";
+          format-disconnected = "wifi off";
+          format-wifi = " {signalStrength}%";
           tooltip-format = "{essid}";
+          on-click = "/home/${username}/.local/bin/wifi-menu";
         };
 
         pulseaudio = {
+          format = "{icon} {volume}%";
+          format-icons = [ "" "" "" ];
+          format-muted = " muted";
           on-click = "exec ~/.local/bin/audio-menu input";
           on-click-right = "exec ~/.local/bin/audio-menu output";
           on-click-middle = "exec swayosd-client --output-volume=mute-toggle";
@@ -185,23 +303,26 @@ in
         # Battery % doubles as the power plan picker: clicking it opens the
         # fuzzel power-menu (watt / net.hadess.PowerProfiles on D-Bus).
         battery = {
-          format = "{capacity}%";
+          format = "{icon} {capacity}%";
+          format-icons = [ "" "" "" "" "" ];
           format-time = "{H}h{M}m";
           tooltip-format = "{time}\\nClick to pick power plan";
           on-click = "exec ~/.local/bin/power-menu";
         };
       };
 
-      style = ''        * {
+      style = ''
+        * {
           border-radius: 0px;
           border-width: 0px;
           font-weight: normal;
         }
 
         window#waybar {
-          background-color: ${colors.base00};
+          /* base00 at 55%: translucent so the waybar layer rule's blur shows through */
+          background-color: rgba(14, 16, 18, 0.55);
           color: ${colors.base05};
-          border-bottom: 1px solid ${colors.base01};
+          border-top: 1px solid ${colors.base01};
         }
 
         tooltip {
@@ -220,6 +341,12 @@ in
           color: ${colors.base00};
         }
 
+        /* Pull the layout label clear of the five workspace tiles.
+           base.css sets padding: 0 5px, so this needs more specificity. */
+        window#waybar #language {
+          padding-left: 26px;
+        }
+
         #custom-cpucat {
           font-family: "Waycat", monospace;
           font-size: 32px;
@@ -228,9 +355,47 @@ in
           padding-left: 8px;
           padding-right: 8px;
         }
-      '' + (builtins.readFile ./files/.config/waybar/base.css);
+      ''
+      + (builtins.readFile ./files/.config/waybar/base.css);
     };
 
+    hyprlock = {
+      enable = true;
+
+      # Layout from xeji01/hyprstellar/hyprlock.conf. The @...@ tokens are
+      # filled with this rice's Stylix palette and wallpaper; fonts are
+      # Monocraft (set in the dotfile itself) to match everything else.
+      extraConfig =
+        let
+          c = config.lib.stylix.colors;
+        in
+        builtins.replaceStrings
+          [
+            "@wallpaper@"
+            "@foreground@"
+            "@foreground-alt@"
+            "@accent@"
+            "@fail@"
+            "@placeholder@"
+            "@input-bg@"
+            "@panel-bg@"
+            "@panel-border@"
+          ]
+          [
+            (toString config.stylix.image)
+            "rgba(${c.base05}ff)"
+            "rgba(${c.base05}4d)"
+            "rgba(${c.base0D}ff)"
+            "rgba(${c.base09}cc)"
+            "##${c.base03}"
+            "rgba(${c.base00}cc)"
+            "rgba(${c.base00}eb)"
+            "rgba(${c.base05}40)"
+          ]
+          (builtins.readFile ./files/.config/hypr/hyprlock.conf);
+    };
+
+    # Kept as a fallback; the keybind and idle daemon use hyprlock now.
     swaylock.enable = true;
 
     kitty = {
@@ -252,13 +417,18 @@ in
 
     systemd = {
       enable = false;
-      variables = [];
+      variables = [ ];
     };
 
     # Load Hyprspace during config parse so its Lua API (hl.plugin.overview.*)
     # is available to binds. With configType = "lua", the `plugins` option
     # renders hl.plugin.load(...) before settings, so plugin dispatchers work.
-    plugins = [ pkgs.Hyprspace ];
+    # hyprgrass (touchscreen gestures) is built against this exact Hyprland
+    # (see pkgs/hyprgrass.nix) — version mismatches crash the compositor.
+    plugins = [
+      pkgs.Hyprspace
+      pkgs.hyprgrass
+    ];
 
     settings = {
       monitor = [
@@ -271,27 +441,49 @@ in
       ];
 
       config = {
+        # hyprgrass: docs recommend cranking sensitivity up from 1.0 on
+        # direct-touch screens (laptop touchscreens).
+        plugin = {
+          hyprgrass = {
+            sensitivity = 4.0;
+
+            # New hyprgrass for Hyprland 0.57 dropped
+            # resize_on_border_long_press; do not set it here.
+          };
+        };
+
+        # Stock Hyprland touch handling (no plugin): the 3-finger horizontal
+        # gesture above also fires from the touchscreen. Integer, not bool —
+        # the config value is an int. It must live under `config`, because a
+        # top-level `gestures` key gets render-prefix-matched to hl.gestures()
+        # (which doesn't exist in 0.56.2); under `config` it becomes
+        # hl.config({ gestures = { workspace_swipe_touch = 1 } }).
+        gestures = {
+          workspace_swipe_touch = 1;
+        };
+
+        # Single source of truth for decoration (the host-file mkForce
+        # override was removed). Values are the ones that were live.
         decoration = {
           blur = {
             enabled = true;
             passes = 2;
-            size = 4;
-            vibrancy = 0.1;
+            size = 6;
+            vibrancy = 0.2;
           };
 
           shadow = {
-            enabled = true;
-
+            enabled = false;
           };
 
-          active_opacity = 0.83;
-          inactive_opacity = 0.77;
+          active_opacity = 0.85;
+          inactive_opacity = 0.80;
           rounding = 1;
         };
 
         dwindle = {
-          preserve_split = false;
-          smart_split = true;
+          smart_split = false;
+          smart_resizing = true;
         };
 
         misc = {
@@ -307,7 +499,20 @@ in
           border_size = 4;
           gaps_in = 1;
           gaps_out = 1;
-          layout = "scrolling";
+          layout = "dwindle";
+
+          # Inactive border intentionally stays stylix base03 (#7f7f7f):
+          # the darker base01 frame looked worse.
+        };
+
+        group = {
+
+          groupbar = {
+            # Tabs fell back to the default font at 8px; match the rice.
+            font_family = "Monocraft";
+            font_size = 12;
+            height = 18;
+          };
         };
 
         animations = {
@@ -316,14 +521,18 @@ in
 
         input = {
           kb_layout = "us, gr";
-          repeat_rate = 30;
-          repeat_delay = 300;
+          repeat_rate = 40;
+          repeat_delay = 200;
 
           touchpad = {
-            clickfinger_behavior = true;
+            # false = software button areas, so a physical press in the
+            # bottom-right corner is a right click. Two-finger tap still
+            # right-clicks via tap_to_click. (true = clickfinger: presses
+            # are read by finger count and the corner zones are disabled.)
+            clickfinger_behavior = false;
             disable_while_typing = false;
             natural_scroll = true;
-            tap_to_click = false;
+            tap_to_click = true;
           };
         };
       };
@@ -339,28 +548,75 @@ in
       window_rule = [
         {
           name = "suppress-kitty-maximize";
-          match = { class = "^kitty$"; };
+          match = {
+            class = "^kitty$";
+          };
           suppress_event = "maximize";
         }
         {
           name = "suppress-kitty-fullscreen";
-          match = { class = "^kitty$"; };
+          match = {
+            class = "^kitty$";
+          };
           suppress_event = "fullscreen";
         }
 
+        # The wifi password prompt is a dialog, not a tiled window.
+        {
+          name = "float-zenity";
+          match = {
+            class = "^(zenity)$";
+          };
+          float = true;
+        }
+
         # DeltaTune now-playing overlay: no border/shadow/blur around the words,
-        # and never steal focus from the working window when a track changes.
+        # never steal focus from the working window when a track changes, and
+        # stay visible on every workspace (pin, floating-only).
         {
           name = "deltatune-overlay";
-          match = { title = "^DeltaTune$"; };
+          match = {
+            title = "^DeltaTune$";
+          };
           decorate = false;
           float = true;
+          pin = true;
           no_focus = true;
           no_shadow = true;
           no_blur = true;
           no_anim = true;
         }
 
+      ];
+
+      # Glassy surfaces: blur whatever is behind the SwayNC control center, the
+      # floating notification cards and the waybar (the CSS supplies the
+      # translucent tint).
+      layer_rule = [
+        {
+          name = "swaync-control-center";
+          match = {
+            namespace = "swaync-control-center";
+          };
+          blur = true;
+          ignore_alpha = 0.0;
+        }
+        {
+          name = "swaync-notification-window";
+          match = {
+            namespace = "swaync-notification-window";
+          };
+          blur = true;
+          ignore_alpha = 0.0;
+        }
+        {
+          name = "waybar-blur";
+          match = {
+            namespace = "waybar";
+          };
+          blur = true;
+          ignore_alpha = 0.0;
+        }
       ];
 
       # 3-finger horizontal swipe switches workspaces
@@ -370,6 +626,73 @@ in
           fingers = 3;
           direction = "horizontal";
           action = "workspace";
+        }
+      ];
+
+      # hyprgrass touchscreen gestures. The quoted key renders as
+      # hl.plugin.hyprgrass.bind({...}) in hyprland.lua (the Home Manager
+      # Lua backend maps every settings key to hl.<key>(...)).
+      "plugin.hyprgrass.bind" = [
+        # Press-and-hold a window (~400ms), then drag: moves it around its
+        # workspace — tiled windows swap tiles, floating ones follow the
+        # finger. Same as SUPER + left-drag with the trackpad/mouse.
+        {
+          pattern = {
+            kind = "longpress";
+            fingers = 1;
+          };
+          action = lib.generators.mkLuaInline "hl.dsp.window.drag()";
+          mouse = true;
+        }
+
+        # Two-finger press-and-hold, then drag: resize the window
+        # (equivalent of SUPER + right-drag).
+        {
+          pattern = {
+            kind = "longpress";
+            fingers = 2;
+          };
+          action = lib.generators.mkLuaInline "hl.dsp.window.resize()";
+          mouse = true;
+        }
+
+        # Swipe from the bottom edge upward: Hyprspace overview
+        # (phone-like home gesture; waybar buttons still tap fine).
+        {
+          pattern = {
+            kind = "edge";
+            origin = "down";
+            direction = "up";
+          };
+          action = lib.generators.mkLuaInline "function() hl.plugin.overview.toggle() end";
+        }
+
+        # Three-finger tap: toggle fullscreen (video on a convertible).
+        {
+          pattern = {
+            kind = "tap";
+            fingers = 3;
+          };
+          action = lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
+        }
+
+        # Four-finger tap: kill the focused window (deliberately awkward).
+        {
+          pattern = {
+            kind = "tap";
+            fingers = 4;
+          };
+          action = lib.generators.mkLuaInline "hl.dsp.window.kill()";
+        }
+
+        # Two-finger pinch out: toggle fullscreen.
+        {
+          pattern = {
+            kind = "pinch";
+            fingers = 2;
+            direction = "pinchout";
+          };
+          action = lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
         }
       ];
 
@@ -387,8 +710,7 @@ in
                 -- hyprpaper/swayosd/cliphist services.
                 hl.exec_cmd("systemctl --user start nixos-fake-graphical-session.target")
                 hl.exec_cmd("waybar")
-                hl.exec_cmd("dunst")
-                hl.exec_cmd("swayidle -w before-sleep 'swaylock -fu' lock 'swaylock -fu' after-resume 'hyprctl dispatch dpms off; sleep 1; hyprctl dispatch dpms on'")
+                hl.exec_cmd("swayidle -w before-sleep 'lock' lock 'lock' after-resume 'hyprctl dispatch dpms off; sleep 1; hyprctl dispatch dpms on'")
                 hl.exec_cmd("blueman-applet")
                 -- hyprpaper, swayosd and the two cliphist watchers start as
                 -- systemd user services via graphical-session.target instead
@@ -423,6 +745,14 @@ in
           ];
         }
 
+        # cycle keyboard layouts (us <-> gr, see kb_layout above)
+        {
+          _args = [
+            "SUPER + SHIFT + SPACE"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("hyprctl switchxkblayout all next")'')
+          ];
+        }
+
         {
           _args = [
             "SUPER + W"
@@ -449,6 +779,12 @@ in
           _args = [
             "SUPER + B"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("helium")'')
+          ];
+        }
+        {
+          _args = [
+            "SUPER + SHIFT + B"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("librewolf")'')
           ];
         }
 
@@ -479,10 +815,10 @@ in
           ];
         }
         {
-           _args = [
-             "SUPER + K"
-             (lib.generators.mkLuaInline ''hl.dsp.focus({direction = "down"})'')
-           ];
+          _args = [
+            "SUPER + K"
+            (lib.generators.mkLuaInline ''hl.dsp.focus({direction = "down"})'')
+          ];
         }
 
         {
@@ -513,7 +849,6 @@ in
           ];
         }
 
-
         # screenshots
         {
           _args = [
@@ -543,11 +878,26 @@ in
           ];
         }
 
-        # clipboard
+        # lock screen (hyprlock)
+        {
+          _args = [
+            "SUPER + CTRL + L"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("lock")'')
+          ];
+        }
+
+        # clipboard history: wipe (SHIFT) / pick with anyrun's stdin plugin
         {
           _args = [
             "SUPER + SHIFT + C"
             (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("cliphist wipe")'')
+          ];
+        }
+
+        {
+          _args = [
+            "SUPER + C"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("clip-picker")'')
           ];
         }
 
@@ -623,12 +973,8 @@ in
           ];
         }
 
-        {
-          _args = [
-            "SUPER + D"
-            (lib.generators.mkLuaInline "hl.dsp.group.prev()")
-          ];
-        }
+        # NOTE: SUPER+D once toggled group.prev here too, but vesktop owns
+        # SUPER+D (below) and group.prev already lives on SUPER+TAB.
 
         # focus / move between nodes
         {
@@ -752,6 +1098,14 @@ in
           ];
         }
 
+        # notification center (swaync); SUPER+N is already nvim
+        {
+          _args = [
+            "SUPER + SHIFT + N"
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swaync-client -t -sw")'')
+          ];
+        }
+
         {
           _args = [
             "SUPER + V"
@@ -762,7 +1116,7 @@ in
         {
           _args = [
             "SUPER + Z"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("zeditor")'')
+            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("zeditor --existing")'')
           ];
         }
 
@@ -970,14 +1324,16 @@ in
   xdg.mimeApps = {
     enable = true;
 
-    defaultApplications = let
-      thunar = [
-        "thunar.desktop"
-      ];
-    in {
-      "inode/directory" = thunar;
-      "inode/mount-point" = thunar;
-    };
+    defaultApplications =
+      let
+        thunar = [
+          "thunar.desktop"
+        ];
+      in
+      {
+        "inode/directory" = thunar;
+        "inode/mount-point" = thunar;
+      };
   };
 
   home.file.".config/xfce4/helpers.rc".text = ''
@@ -986,7 +1342,8 @@ in
   '';
 
   # Recolor blueman's tray icon to match the waybar text color
-  home.file.".local/share/icons/Colloid-Gruvbox-Dark/status/symbolic/blueman-tray-symbolic.svg".source = ./files/.local/share/icons/Colloid-Gruvbox-Dark/status/symbolic/blueman-tray-symbolic.svg;
+  home.file.".local/share/icons/Colloid-Gruvbox-Dark/status/symbolic/blueman-tray-symbolic.svg".source =
+    ./files/.local/share/icons/Colloid-Gruvbox-Dark/status/symbolic/blueman-tray-symbolic.svg;
 
   stylix.targets.waybar.enable = false;
 }

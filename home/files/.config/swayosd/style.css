@@ -1,7 +1,7 @@
 window#osd {
   background: @theme_bg_color;
 
-  border: 6px solid @accent_color;
+  border: 4px solid @accent_color;
   border-radius: 0px;
 }
 

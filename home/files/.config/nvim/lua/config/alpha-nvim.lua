@@ -47,7 +47,8 @@ alpha.setup(dashboard.config)
 local function save_theme()
   local theme = vim.g.colors_name or "default"
   local opencode_tui = vim.fn.expand("~/.config/opencode/tui.json")
-  local content = string.format('{"theme": "%s"}\n', theme)
+  -- no "\n": writefile() adds one per item and writes embedded newlines as NUL bytes
+  local content = string.format('{"theme": "%s"}', theme)
   vim.fn.writefile({ content }, opencode_tui)
 end
 

@@ -1,4 +1,15 @@
-{ username, terminal, helium, fastpotify, magnitude, pkgs, inputs, ... }:
+{
+  username,
+  terminal,
+  helium,
+  fastpotify,
+  magnitude,
+  deltatune,
+  opencode-rune,
+  pkgs,
+  inputs,
+  ...
+}:
 
 {
   imports = [
@@ -6,9 +17,11 @@
 
     ./shell.nix
     ./wm.nix
+    ./kde.nix
     ./editors.nix
     ./apps.nix
     ./pi.nix
+    ./deltatune.nix
   ];
 
   home.username = username;
@@ -19,7 +32,10 @@
     helium
     fastpotify
     magnitude
+    deltatune
+    opencode-rune
     pkgs.obsidian
+    pkgs.zathura
   ];
 
   programs = {
@@ -27,6 +43,20 @@
       enable = true;
       settings.user.email = "georgspiliopouloss@gmail.com";
       settings.user.name = "giocld";
+
+      # delta as the pager for diff/log/show. --color-only keeps the
+      # interactive add/reset filter from re-processing ANSI codes.
+      settings.core.pager = "delta";
+      settings.interactive.diffFilter = "delta --color-only";
+
+      settings.delta = {
+        navigate = true;
+        line-numbers = true;
+        side-by-side = true;
+      };
+
+      # Easier-to-read conflict hunks.
+      settings.merge.conflictStyle = "zdiff3";
     };
 
     git-credential-oauth.enable = true;

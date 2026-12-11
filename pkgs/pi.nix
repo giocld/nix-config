@@ -1,10 +1,10 @@
-{lib, stdenv, fetchurl, autoPatchelfHook}: stdenv.mkDerivation rec {
+{lib, stdenv, fetchurl, autoPatchelfHook, libxcb}: stdenv.mkDerivation rec {
   pname = "pi";
-  version = "0.84.1";
+  version = "1.9.1";
 
   src = fetchurl {
     url = "https://github.com/earendil-works/pi/releases/download/v${version}/pi-linux-x64.tar.gz";
-    sha256 = "sha256-VjTX69GCdLY68zcelC80LXS+oBI4lXXB0f8VzmyoDC8=";
+    sha256 = "sha256-FOyJigH20LerWnzk+Rcno09kOtQGG/HaM73zuaCyQqA=";
   };
 
   nativeBuildInputs = [
@@ -13,6 +13,7 @@
 
   buildInputs = [
     stdenv.cc.cc.lib
+    libxcb
   ];
 
   dontConfigure = true;

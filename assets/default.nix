@@ -4,4 +4,5 @@
   none = ./none.png;
   solitude = ./solitude.png;
   solitude-scheme = ./solitude.yaml;
+  solitude-dark = ./solitude-dark.yaml;
 }

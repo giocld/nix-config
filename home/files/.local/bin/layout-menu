@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Layouts in kb_layout order (home/wm.nix: us, gr); keep both lists in sync.
+layouts=("English (US)" "Greek")
+keyboard="at-translated-set-2-keyboard"
+
+current=$(hyprctl devices -j | jq -r --arg kb "$keyboard" \
+  '.keyboards[] | select(.name == $kb) | .active_keymap')
+
+labels=()
+for layout in "${layouts[@]}"; do
+  if [ "$layout" = "$current" ]; then
+    labels+=("[*] $layout")
+  else
+    labels+=("    $layout")
+  fi
+done
+
+# Same centered fuzzel box as the power/audio/wifi menus. The prompt makes
+# the search field read as one (an empty prompt was the earlier complaint).
+chosen=$(printf '%s\n' "${labels[@]}" | fuzzel --dmenu --prompt "lang: " \
+  --lines "${#labels[@]}" --width 20 || true)
+[ -z "$chosen" ] && exit 0
+
+for i in "${!layouts[@]}"; do
+  if [ "$chosen" = "[*] ${layouts[i]}" ] || [ "$chosen" = "    ${layouts[i]}" ]; then
+    hyprctl switchxkblayout all "$i"
+    exit 0
+  fi
+done

@@ -66,6 +66,8 @@
 
     direnv = {
       enable = true;
+      # Provides `use flake` and caches dev shells between runs.
+      nix-direnv.enable = true;
       enableFishIntegration = true;
     };
 

@@ -1,14 +1,23 @@
 {lib, fetchFromGitHub, gcc14Stdenv, meson, ninja, pkg-config, hyprland, pixman, libdrm, libinput}: gcc14Stdenv.mkDerivation rec {
   pname = "Hyprspace";
-  version = "0.1+date=2026-07-25";
+  version = "0.1+date=2026-10-30";
 
   src = fetchFromGitHub {
     owner = "KZDKM";
     repo = "Hyprspace";
-    # PR #238: V2 API + Hyprland 0.56 support (not yet on master)
-    rev = "0799be7464fac7ea959b7c6c7809dadd6c21c5aa";
-    hash = "sha256-P27tvgpduDsMjk9mSti4We+a3kzYWYWznZKizvnyS+Q=";
+    # main: "Chase hyprland 0.57" + the 0.57.0 hyprpm pin.
+    rev = "8345bf6f623d486ca3f87f416ccf1412416eef08";
+    hash = "sha256-4b3RPW+fEP0HLFFnY3JnRgeAspgpWa1Cjzlq3UKmQLk=";
   };
+
+  # Hyprspace's meson.build globs all *.cpp under the source root, which
+  # includes the meson build dir nixpkgs creates inside it. Newer meson
+  # writes (and later deletes) meson-private/sanity_check_for_cpp.cpp there,
+  # so the glob must skip ./build or ninja fails on the missing file.
+  postPatch = ''
+    substituteInPlace meson.build \
+      --replace-fail "'find', '.', '-name', '*.cpp', check: true" "'find', '.', '-name', '*.cpp', '-not', '-path', './build/*', check: true"
+  '';
 
   nativeBuildInputs = [
     meson

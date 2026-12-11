@@ -2,6 +2,47 @@
 
 let
   colors = config.lib.stylix.colors.withHashtag;
+
+  pywalfox-native = pkgs.callPackage ../pkgs/pywalfox-native.nix { };
+  pywalfox-extension = pkgs.callPackage ../pkgs/pywalfox-extension.nix { };
+
+  pywalfox-manifest = builtins.toJSON {
+    name = "pywalfox";
+    description = "Pywalfox native messaging host";
+    path = "${pywalfox-native}/bin/pywalfox";
+    type = "stdio";
+    allowed_extensions = [ "pywalfox@frewacom.org" ];
+  };
+
+  # Pywalfox reads pywal's cache file. Feed it the active Stylix palette so
+  # the browser theme follows the rice instead of an unrelated pywal scheme.
+  pywal-colors = {
+    wallpaper = toString config.stylix.image;
+    alpha = "100";
+    special = {
+      background = colors.base00;
+      foreground = colors.base05;
+      cursor = colors.base05;
+    };
+    colors = {
+      color0 = colors.base00;
+      color1 = colors.base08;
+      color2 = colors.base0B;
+      color3 = colors.base0A;
+      color4 = colors.base0D;
+      color5 = colors.base0E;
+      color6 = colors.base0C;
+      color7 = colors.base05;
+      color8 = colors.base03;
+      color9 = colors.base08;
+      color10 = colors.base0B;
+      color11 = colors.base0A;
+      color12 = colors.base0D;
+      color13 = colors.base0E;
+      color14 = colors.base0C;
+      color15 = colors.base07;
+    };
+  };
 in
 {
   programs = {
@@ -30,14 +71,6 @@ in
           };
 
           fixCodeblockGap = {
-            enable = true;
-          };
-
-          fixYoutubeEmbeds = {
-            enable = true;
-          };
-
-          youtubeAdblock = {
             enable = true;
           };
         };
@@ -69,17 +102,86 @@ in
     };
 
     zathura.enable = true;
+
+    librewolf = {
+      enable = true;
+
+      profiles.default = {
+        isDefault = true;
+
+        # Fuji Fox (xeji01/fujifox), retargeted from Space Grotesk to
+        # Monocraft so the browser matches the rest of the rice.
+        userChrome = builtins.readFile ./files/.config/librewolf/userChrome.css;
+
+        settings = {
+          # LibreWolf's defaults are strict; loosen the ones that break sites.
+          "webgl.disabled" = false;
+
+          # Fuji Fox requirements: load userChrome.css and start in compact
+          # density (the toolbar layout itself is still set in Customize).
+          "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+          "browser.compactmode.show" = true;
+          "browser.uidensity" = 1;
+          "extensions.autoDisableScopes" = 0;
+
+          # LibreWolf's mozilla.cfg sets defaultPref("signon.rememberSignons",
+          # false) and defaultPref("signon.autofillForms", false), so the
+          # password manager is off out of the box. User prefs win over those
+          # defaults: prompt to save logins, and fill them in on return.
+          "signon.rememberSignons" = true;
+          "signon.autofillForms" = true;
+        };
+      };
+    };
   };
 
+  # Stylix only wires font prefs into profiles declared here; it leaves
+  # userChrome alone unless firefoxGnomeTheme is enabled.
+  stylix.targets.librewolf.profileNames = [ "default" ];
+
+  # hyprlock/swaync are styled by the Hyprstellar dotfiles in wm.nix. Stylix's
+  # generated blocks would fight them (hyprlock only honours the first
+  # background/input-field block, which silently dropped the custom blur).
+  stylix.targets.hyprlock.enable = false;
+  stylix.targets.swaync.enable = false;
+
   home.packages = with pkgs; [
+    localsend
     spotify
     spicetify-cli
+    stremio-linux-shell
     yazi
     bc
+    xxd
+    libreoffice
     # Run AppImages on NixOS: supplies libfuse.so.2 + the ELF libs the
     # bundle expects. Usage: appimage-run ./foo.AppImage
     appimage-run
+    # Runtime for Java games: `java -jar foo.jar`
+    jdk
+    pywalfox-native
   ];
+
+  # LibreWolf native-messaging manifests. LibreWolf uses its own data dir;
+  # Firefox (and some versions) look in ~/.mozilla, so install both.
+  home.file.".librewolf/native-messaging-hosts/pywalfox.json".text = pywalfox-manifest;
+  home.file.".mozilla/native-messaging-hosts/pywalfox.json".text = pywalfox-manifest;
+
+  # Drop the signed XPI straight into the existing profile extensions dir so
+  # HM never replaces the directory (uBlock lives there).
+  home.file.".librewolf/default/extensions/pywalfox@frewacom.org.xpi" = {
+    source = "${pywalfox-extension}/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/pywalfox@frewacom.org.xpi";
+    force = true;
+  };
+
+  # pywal cache consumed by the Pywalfox native host.
+  home.file.".cache/wal/colors.json".text = builtins.toJSON pywal-colors;
+
+  # Tell the native host where LibreWolf keeps profiles.ini so it stops looking
+  # in ~/.mozilla/firefox (only needed for the optional Pywalfox CSS controls).
+  home.file.".config/pywalfox/config.json".text = builtins.toJSON {
+    profile_path = "${config.home.homeDirectory}/.librewolf";
+  };
 
   # Launcher entry pointing at the spicetify-patched copy
   # (the packaged desktop file execs the read-only store binary).

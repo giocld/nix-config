@@ -1,0 +1,125 @@
+@define-color text            @foreground;
+@define-color background-alt  @color1;
+@define-color selected        @color6;
+@define-color hover           @color5;
+@define-color urgent          @color2;
+
+@define-color main-color      @color13;
+@define-color bg              alpha(@main-color, 0.1);
+
+* {
+  color: @text;
+
+  all: unset;
+  transition: 200ms;
+}
+
+.notification-row {
+  outline: none;
+  margin: 0;
+  padding: 0px;
+}
+
+.floating-notifications.background .notification-row .notification-background {
+  /* Glass card: keep the outer wrapper invisible and let the notification
+     itself provide the frosted surface (Hyprland blurs this layer). */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 12px 16px;
+  padding: 0;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification {
+  background: alpha(@color1, 0.72);
+  border: 1px solid alpha(@color3, 0.5);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification.critical {
+  border: 1px solid @color2;
+  border-radius: 0;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification.critical .summary {
+  color: @color2;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification .notification-content {
+  margin: 8px;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification > *:last-child > * {
+  min-height: 10px;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification > *:last-child > * .notification-action {
+  border-radius: 0;
+  background-color: @bg ;
+  margin: 6px;
+  border: 1px solid transparent;
+  transition: background 0.15s ease-in-out;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification > *:last-child > * .notification-action:hover {
+  background-color: @hover;
+  border: 1px solid @selected;
+}
+
+.floating-notifications.background .notification-row .notification-background .notification > *:last-child > * .notification-action:active {
+  background-color: @selected;
+  color: @background;
+}
+
+/* Text-only notifications: collapse the primary image and app-icon widgets. */
+.notification-row .notification-background .notification .notification-default-action .notification-content .image,
+.notification-row .notification-background .notification .notification-default-action .notification-content .app-icon {
+  -gtk-icon-size: 0px;
+  min-width: 0px;
+  min-height: 0px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.summary {
+  font-family: Monocraft;
+  font-weight: bold;
+  font-size: 15px;
+  color: @main-color;
+  padding-bottom: 2px;
+}
+
+.body {
+  font-size: 12px;
+  font-family: Monocraft;
+  font-weight: bold;
+}
+
+.floating-notifications.background .notification-row .notification-background .close-button {
+  margin: 6px;
+  padding: 2px;
+  border-radius: 0;
+  background-color: transparent;
+  border: 1px solid transparent;
+}
+
+.floating-notifications.background .notification-row .notification-background .close-button:hover {
+  background-color: @selected;
+}
+
+.floating-notifications.background .notification-row .notification-background .close-button:active {
+  background-color: @selected;
+  color: @background;
+}
+
+.notification.critical progress {
+  background-color: @selected;
+}
+
+.notification.low progress,
+.notification.normal progress {
+  background-color: @selected;
+}
+
