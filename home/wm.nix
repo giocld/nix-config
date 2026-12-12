@@ -799,7 +799,8 @@ in
         {
           _args = [
             "SUPER + W"
-            (lib.generators.mkLuaInline "hl.dsp.window.kill()")
+            # close lets the app save or hide (Crypt); kill lost Crypt's state.
+            (lib.generators.mkLuaInline "hl.dsp.window.close()")
           ];
         }
 
