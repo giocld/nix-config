@@ -238,12 +238,14 @@
             { is-platform-profile-available = "$power-profile-preference"; }
           ];
         };
+        # Not governor/platform-profile=performance: on amd-pstate-epp that pins
+        # max frequency and raises the TDP cap, giving 90-100C under load.
         cpu = {
-          governor = "$power-profile-preference";
-          energy-performance-preference = "$power-profile-preference";
+          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
+          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "performance"; }; "then" = "performance"; };
           turbo = { "if" = "?turbo-available"; "then" = true; };
         };
-        power.platform-profile = "$power-profile-preference";
+        power.platform-profile = { "if" = { is-platform-profile-available = "balanced"; }; "then" = "balanced"; };
       }
       {
         name = "manual-balanced";
