@@ -372,6 +372,11 @@
   nix.settings = {
     auto-optimise-store = true;
 
+    # 16 threads / 14 GiB: unlimited parallel builds ran out of memory on a big
+    # Rust build. 2 builds at a time, 8 threads each.
+    cores = 8;
+    max-jobs = 2;
+
     experimental-features = [
       "flakes"
       "nix-command"
