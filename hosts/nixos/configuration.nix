@@ -109,9 +109,13 @@
   security.rtkit.enable = true;
   security.sudo.wheelNeedsPassword = false;
 
-  # Hyprlock authenticates through its own PAM service; without this it
-  # locks the session but never accepts the password.
+  # Hyprlock needs its own PAM service or it locks but never accepts the password.
   security.pam.services.hyprlock = { };
+
+  # Real login keyring for Secret Service apps (Crypt, browsers): greetd's PAM
+  # creates it at first login and unlocks it at every login.
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.greetd.enableGnomeKeyring = true;
 
   services.pipewire = {
     enable = true;
