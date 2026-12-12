@@ -1,36 +1,27 @@
-@define-color text            @foreground;
-@define-color background-alt  @color1;
-@define-color selected        @color6;
-@define-color hover           alpha(@selected, 0.5);
-@define-color urgent          @color2;
-
-@define-color main-color      @color13;
-@define-color bg              alpha(@main-color, 0.1);
+/* Control center. Colours come from notifications.css. */
 
 * {
   color: @text;
 
   all: unset;
   font-size: 13px;
-  font-family: "Monocraft";
+  font-family: "OpenMono Nerd";
   transition: 200ms;
 }
 
-/* Avoid 'annoying' backgroud */
-.blank-window {  
-  background: transparent;  
+.blank-window {
+  background: transparent;
 }
-  
+
 /* ------------------- CONTROL CENTER --------------------- */
 
 .control-center {
-  /* Flat, square, 1px outline: matches the terminal panels. */
-  background: alpha(@color0, 0.68);
-  border: 1px solid alpha(@color3, 0.5);
+  background: alpha(@base00, 0.74);
+  border: 4px solid @base03;
   border-radius: 0;
   box-shadow: none;
-  margin: 2px;
-  padding: 10px;
+  margin: 1px;
+  padding: 12px 10px;
 }
 
 .control-center .control-center-list-placeholder {
@@ -47,53 +38,50 @@
 /* ------------------- Notifications ---------------------- */
 
 .control-center .notification-row .notification-background {
-  /* No extra "frame": the card itself provides the only outline. */
   background: transparent;
   border: none;
   border-radius: 0;
-  margin: 2px 0px;
+  margin: 3px 2px;
   padding: 0;
 }
 
 .control-center .notification-row .notification-background .notification {
-  background: alpha(@color1, 0.72);
-  border: 1px solid alpha(@color3, 0.5);
+  background: @card;
+  border: 1px solid @edge;
+  border-left: 4px solid @tile;
   border-radius: 0;
   box-shadow: none;
 }
 
 .control-center .notification-row .notification-background .notification.critical {
-  border: 1px solid @color2;
-  border-radius: 0;
-  margin: 0px 0px;
-}
-
-.control-center .notification-row .notification-background .notification.critical .summary {
-  color: @color2;
+  border-left: 4px solid @urgent;
 }
 
 .control-center .notification-row .notification-background .notification .notification-content {
-  margin: 4px;
-  padding: 4px 4px 2px 2px;
+  margin: 6px 8px;
+  padding: 2px;
 }
 
 .control-center .notification-row .notification-background .notification > *:last-child > * {
-  min-height: 3.4em;
+  min-height: 2.6em;
 }
 
-.control-center .notification-row .notification-background .notification > *:last-child > * .notification-action {
-  background: alpha(@selected, 0.6);
-  color: @text;
+.control-center .notification-row .notification-background .notification .notification-alt-actions {
+  border-top: 1px solid @edge;
+  padding: 4px 6px 6px 6px;
+}
+
+.control-center .summary {
+  font-size: 13px;
+}
+
+.control-center .body {
+  font-size: 12px;
+}
+
+.control-center .control-center-list .notification .notification-default-action:hover {
+  background: alpha(@base02, 0.6);
   border-radius: 0;
-  margin: 4px;
-}
-
-.control-center .notification-row .notification-background .notification > *:last-child > * .notification-action:hover {
-  background: @selected;
-}
-
-.control-center .notification-row .notification-background .notification > *:last-child > * .notification-action:active {
-  background: @selected;
 }
 
 /* ---------------------- Buttons ------------------------- */
@@ -101,17 +89,15 @@
 .control-center .notification-row .notification-background .close-button {
   background: transparent;
   border-radius: 0;
-  color: @text;
-  margin: 0px;
-  padding: 4px;
+  color: @muted;
+  margin: 4px;
+  padding: 2px;
 }
 
-.control-center .notification-row .notification-background .close-button:hover {
-  background-color: @selected;
-}
-
+.control-center .notification-row .notification-background .close-button:hover,
 .control-center .notification-row .notification-background .close-button:active {
-  background-color: @selected;
+  background-color: @tile;
+  color: @base00;
 }
 
 progressbar,
@@ -121,144 +107,197 @@ trough {
 }
 
 progressbar {
-  background-color: rgba(255,255,255,.1);
+  background-color: @base02;
 }
 
 /* ------------ Notifications expanded-group -------------- */
 
 .notification-group {
-  margin: 2px 8px 2px 8px;
-  transition: background 0.15s ease-in-out;
-
+  margin: 2px 4px;
 }
+
 .notification-group-headers {
   font-weight: bold;
-  font-size: 1rem;
-  color: @main-color;
+  font-size: 11px;
+  color: @muted;
   letter-spacing: 2px;
-  transition: background 0.15s ease-in-out;
 }
 
 .notification-group-icon {
-  color: @main-color;
+  color: @muted;
 }
 
 .notification-group-collapse-button,
 .notification-group-close-all-button {
   background: transparent;
-  color: @main-color;
-  margin: 0px; 
+  color: @muted;
+  margin: 0px;
   border-radius: 0;
-  padding: 0px;
-  transition: background 0.15s ease-in-out;
+  padding: 2px;
 }
 
 .notification-group-collapse-button:hover,
 .notification-group-close-all-button:hover {
-  background: @hover;
-}  
-
-.control-center .control-center-list .notification .notification-default-action:hover,
-.control-center .control-center-list .notification .notification-action:hover {
-  background: @hover;
-  border-radius: 0;
+  background: @tile;
+  color: @base00;
 }
 
 .notification-group.collapsed:hover .notification-row:not(:only-child) .notification {
-  background: @hover;
+  background: alpha(@base02, 0.8);
   border-radius: 0;
 }
 
 /* ----------------------- WIDGETS ------------------------ */
 
-  /* ------------ Notification clear button --------------- */
-
-.widget-title {
+/* Section labels */
+.widget-title,
+.widget-dnd {
+  margin: 4px 6px;
+  font-size: 11px;
   font-weight: bold;
-  color: @main-color;
-  margin: 6px;
+  letter-spacing: 2px;
+  color: @muted;
 }
 
+.widget-title {
+  margin-top: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid @edge;
+}
+
+.widget-title > label,
+.widget-dnd > label {
+  font-size: 11px;
+  color: @muted;
+}
+
+/* Clear button */
 .widget-title button {
-  background: @background-alt;
-  border: 1px solid alpha(@color3, 0.5);
+  background: transparent;
+  border: 1px solid @faint;
   border-radius: 0;
-  padding: 2px 8px;
+  padding: 2px 10px;
+}
+
+.widget-title button label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: @text;
 }
 
 .widget-title button:hover {
-  background-color: @hover;
+  background-color: @tile;
+  border: 1px solid @tile;
 }
 
-.widget-title button:active {
-  background-color: @selected;
+.widget-title button:hover label {
+  color: @base00;
 }
 
-  /* Do not disturb */
-.widget-dnd {
-  margin: 6px;
-  font-weight: bold;
-  color: @main-color;
-}
-
+/* Do-not-disturb switch */
 .widget-dnd > switch {
-  background: @background-alt;
-  border: 1px solid alpha(@color3, 0.5);
+  background: @base01;
+  border: 1px solid @faint;
   border-radius: 0;
   box-shadow: none;
   padding: 2px;
+  min-width: 38px;
 }
 
 .widget-dnd > switch:hover {
-  background: @hover;
+  border: 1px solid @tile;
 }
 
 .widget-dnd > switch:checked {
-  background: @selected;
-}
-
-.widget-dnd > switch:checked:hover {
-  background: @hover;
+  background: @urgent;
+  border: 1px solid @urgent;
 }
 
 .widget-dnd > switch slider {
-  background: @text;
+  background: @base05;
   border-radius: 0;
+  min-width: 14px;
+  min-height: 14px;
+}
+
+.widget-dnd > switch:checked slider {
+  background: @base00;
 }
 
 /* -------------------- Music player ---------------------- */
 
-  /* Background need *opacity 1* otherwise will turn into the album art blurred  */
-.widget-mpris-player {
-    border-radius: 0;
-    padding: 8px;
-    margin: 8px;
-    background-color: @mpris-album-art-overlay;
-    box-shadow: none;
-}
- 
-.widget-mpris button {
-  color: alpha(@text, 0.6);
+.widget-mpris {
+  padding: 0;
 }
 
-.widget-mpris button:hover {
-  background: alpha(@main-color, 0.5);
-  color: @background-alt;
-  border-radius: 0;
-}
-
-.widget-mpris-album-art {
+.widget-mpris .widget-mpris-player {
+  margin: 2px 2px 10px 2px;
   border-radius: 0;
   box-shadow: none;
+  background: @card;
+  border: 1px solid @edge;
+  border-left: 4px solid @tile;
 }
- 
-.widget-mpris-title {
-    font-weight: bold;
-    font-size: 1rem;
-    padding-bottom: 2px;
+
+.widget-mpris .widget-mpris-player .mpris-background {
+  opacity: 0;
 }
- 
-.widget-mpris-subtitle {
-    font-weight: normal;
-    font-size: 0.75rem;
+
+.widget-mpris .widget-mpris-player .mpris-overlay {
+  padding: 10px 10px 8px 10px;
+  background-color: transparent;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-album-art {
+  border-radius: 0;
+  box-shadow: none;
+  border: 1px solid @faint;
+  margin-right: 12px;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-title {
+  font-weight: bold;
+  font-size: 14px;
+  color: @base06;
+  padding-bottom: 2px;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay .widget-mpris-subtitle {
+  font-size: 11px;
+  color: @muted;
+}
+
+/* Transport controls */
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button {
+  color: @text;
+  border-radius: 0;
+  border: 1px solid transparent;
+  padding: 4px 8px;
+  margin: 6px 2px 0 2px;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button:hover {
+  background-color: @tile;
+  border: 1px solid @tile;
+  color: @base00;
+}
+
+.widget-mpris .widget-mpris-player .mpris-overlay > box > button image {
+  -gtk-icon-size: 16px;
+}
+
+/* Player-switch arrows */
+.widget-mpris > box > button {
+  color: @muted;
+  border-radius: 0;
+  padding: 2px;
+}
+
+.widget-mpris > box > button:hover {
+  background: @tile;
+  color: @base00;
+}
+
+.widget-mpris > box > button:disabled {
+  opacity: 0;
 }

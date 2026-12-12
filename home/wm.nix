@@ -153,6 +153,11 @@ in
           @define-color color14 ${c.base0C};
           @define-color color15 ${c.base07};
         ''
+        # The raw Stylix palette by name, for the restyled panel and popups.
+        + lib.concatMapStrings (n: "@define-color ${n} ${c.${n}};\n") [
+          "base00" "base01" "base02" "base03" "base04" "base05" "base06" "base07"
+          "base08" "base09" "base0A" "base0B" "base0C" "base0D" "base0E" "base0F"
+        ]
         + builtins.readFile ./files/.config/swaync/style/notifications.css
         + builtins.readFile ./files/.config/swaync/style/control-center.css;
     };
