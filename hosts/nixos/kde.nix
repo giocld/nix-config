@@ -1,8 +1,6 @@
 # KDE Plasma 6 session, available next to Hyprland from tuigreet (F3).
-#
-# The Liquid Glass look comes from the kwin-effects-glass plugin plus Panel
-# Colorizer; per-user config lives in home/kde.nix. Nothing here touches the
-# Hyprland, app or hardware configuration.
+# Liquid Glass comes from kwin-effects-glass plus Panel Colorizer; per-user
+# config lives in home/kde.nix.
 {
   lib,
   pkgs,
@@ -15,23 +13,21 @@
 {
   services.desktopManager.plasma6.enable = true;
 
-  # KDE-only UI fonts. stylix still owns Hyprland's Monocraft setup.
+  # KDE-only UI fonts; stylix owns the Hyprland fonts.
   fonts.packages = with pkgs; [
     inter
     jetbrains-mono
   ];
 
-  # configuration.nix deliberately turns speech-dispatcher off; Plasma's orca
-  # module turns it on. Keep the existing system choice.
+  # configuration.nix disables speechd; Plasma's orca module re-enables it.
   services.speechd.enable = lib.mkForce false;
 
-  # Plasma defaults this on, but configuration.nix uses Watt (which exposes
-  # the same net.hadess.PowerProfiles D-Bus interface) and the two conflict.
+  # Plasma enables this by default; it conflicts with Watt, which exposes the
+  # same net.hadess.PowerProfiles interface.
   services.power-profiles-daemon.enable = lib.mkForce false;
 
-  # No sleep anywhere: logind ignores suspend/hibernate keys and systemd
-  # refuses suspend/hibernate requests. Plasma's idle settings are in
-  # home/kde.nix.
+  # No sleep anywhere: logind ignores the keys and systemd refuses the requests.
+  # Plasma's idle settings are in home/kde.nix.
   services.logind.settings.Login = {
     HandleSuspendKey = "ignore";
     HandleSuspendKeyLongPress = "ignore";
@@ -53,7 +49,6 @@
     # Rounded, translucent Plasma style + matching Aurorae decoration.
     utterly-round-plasma-style
 
-    # Icons that matched the earlier glass pass.
     papirus-icon-theme
     sumac-icons
 

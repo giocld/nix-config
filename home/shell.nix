@@ -37,8 +37,8 @@
         yank
         vim-tmux-navigator
       ];
-      # The module-generated config (plugin run-shell lines, etc.) comes first;
-      # the existing tmux.conf follows and overrides its defaults as needed.
+      # The module's generated config comes first; tmux.conf then overrides
+      # its defaults.
       extraConfig = ''
         ${builtins.readFile ./files/.config/tmux/tmux.conf}
         # tmux-continuum: auto-save every 10 min, restore last session on server start
@@ -66,7 +66,7 @@
 
     direnv = {
       enable = true;
-      # Provides `use flake` and caches dev shells between runs.
+      # Provides `use flake` and caches dev shells.
       nix-direnv.enable = true;
       enableFishIntegration = true;
     };

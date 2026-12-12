@@ -30,28 +30,24 @@
 
     hy3.url = "github:outfoxxed/hy3?ref=hl0.47.0";
 
-    # fastpotify: v0.7.0+ bundles libprojectM (MilkDrop) and has git deps in
-    # Cargo.lock, so we build via upstream's own flake package (it pins its Rust
-    # toolchain) instead of a local derivation. To upgrade: change the tag here,
-    # run `nix flake lock --update-input fastpotify`, then `nixos-rebuild switch`.
+    # v0.7.0+ has git deps in Cargo.lock, so use upstream's flake package.
+    # To upgrade: bump the tag, run `nix flake lock --update-input fastpotify`.
     fastpotify.url = "github:crmne/fastpotify/v0.18.0";
 
-    # Declarative Plasma 6 settings (panels, kwinrc, fonts, widgets).
+    # Declarative Plasma 6 settings.
     plasma-manager = {
       url = "github:nix-community/plasma-manager";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
 
-    # KWin blur fork behind the Liquid Glass theme. Pinned to the release that
-    # supports Plasma 6.8, which is what nixpkgs currently ships.
+    # KWin blur fork; tag must match the Plasma version nixpkgs ships (6.8).
     kwin-effects-glass = {
       url = "github:4v3ngR/kwin-effects-glass/20261016-6.8.0-support";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The matching application style + window decoration (the actual liquid
-    # glass theme, not a custom panel tint).
+    # Matching application style and window decoration.
     glass-theme = {
       url = "github:4v3ngR/Glass/7f3ec7c5f2759cece144e6513047bfd5cafe4080";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -126,8 +122,8 @@
       };
 
       overlays = [
-        # The pinned kwin-effects-glass tag predates upstream's `overlays`
-        # output, so build its two packages against our own KWin (6.8) here.
+        # Pinned tag predates upstream's `overlays` output, so build its
+        # packages here against our own KWin.
         (final: _prev: {
           kwin-glass = final.kdePackages.callPackage "${inputs.kwin-effects-glass}/nix/package.nix" { };
           kwin-glass-x11 =
@@ -159,8 +155,8 @@
             hyprland = final.hyprland;
           };
 
-          # wf-touch pinned to the revision hyprgrass 0.8.2+0.56.2 expects;
-          # shadows nixpkgs' newer one (gesture-action API changed upstream).
+          # Pinned to the revision hyprgrass expects; upstream gesture-action
+          # API changed, so nixpkgs' newer one breaks it.
           wf-touch = final.callPackage ./pkgs/wf-touch.nix { };
 
           hyprgrass = final.callPackage ./pkgs/hyprgrass.nix {
@@ -168,18 +164,14 @@
             wf-touch = final.wf-touch;
           };
 
-          # nixpkgs' anyrun depends on aws-lc-sys but doesn't list aws-lc in
-          # buildInputs. Since nixpkgs' cargo-setup-hook now sets
-          # AWS_LC_SYS_USE_SYSTEM=1 for every Rust build, the crate's build
-          # script panics instead of building AWS-LC from source. Providing the
-          # (binding-equipped) nixpkgs aws-lc makes system detection succeed.
+          # anyrun needs aws-lc-sys but omits aws-lc from buildInputs, and
+          # cargo-setup-hook sets AWS_LC_SYS_USE_SYSTEM=1, so the build panics.
           anyrun = prev.anyrun.overrideAttrs (old: {
             buildInputs = (old.buildInputs or [ ]) ++ [ final.aws-lc ];
           });
 
-          # Upstream master adapted its hyprctl calls to Hyprland 0.56's Lua
-          # config (hyprctl eval "hl.monitor(...)"); nixpkgs' Feb 2026
-          # snapshot still emits `hyprctl keyword`, which 0.56 rejects.
+          # nixpkgs' snapshot emits `hyprctl keyword`, which Hyprland 0.56
+          # rejects; upstream master already uses the new Lua calls.
           iio-hyprland = prev.iio-hyprland.overrideAttrs (old: {
             version = "0-unstable-2026-09-07";
 
@@ -191,10 +183,8 @@
             };
           });
 
-          # nixpkgs' localsend 1.18.0 links the Flutter binary against
-          # libz.so.1 but doesn't list zlib in runtimeDependencies, so the
-          # wrapper's LD_LIBRARY_PATH (and the binary's RUNPATH) omit it and
-          # startup dies with "libz.so.1: cannot open shared object file".
+          # localsend links libz.so.1 without listing zlib in
+          # runtimeDependencies, so startup fails with "cannot open shared object".
           localsend = prev.localsend.overrideAttrs (old: {
             runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [ final.zlib ];
           });
@@ -210,9 +200,8 @@
             };
           });
 
-          # Pinned nixpkgs ships 2.1.1867; override with the upstream release
-          # jar. To upgrade: change version + URL here, prefetch the new hash
-          # (`nix store prefetch-file --hash-type sha256 <jar-url>`), rebuild.
+          # Override with upstream's jar. To upgrade: bump version + URL,
+          # prefetch the hash (`nix store prefetch-file`), rebuild.
           suwayomi-server = prev.suwayomi-server.overrideAttrs (old: {
             version = "2.4.2373";
 
@@ -224,7 +213,7 @@
 
           neovim-unwrapped = nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system}.neovim-unwrapped;
 
-          # Unstable: pinned stable ships Rust < 1.95, zed needs >= 1.98.
+          # Unstable: stable ships Rust < 1.95, zed needs >= 1.98.
           cargo = nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system}.cargo;
 
           rustc = nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system}.rustc;
@@ -235,23 +224,19 @@
 
           fastfetch = nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system}.fastfetch;
 
-          # yazi from unstable: the pinned stable nixpkgs (Jan 2025) ships an
-          # old yazi whose theme schema ([manager], etc.) predates the current
-          # flavor system ([mgr]/[tabs]/...).
+          # Unstable: stable's yazi predates the current [mgr]/[tabs] theme schema.
           yazi = nixpkgs-unstable.legacyPackages.${final.stdenv.hostPlatform.system}.yazi;
         })
       ];
     in
     {
-      # Exposed so `nix-update --flake opencode-rune` can locate the package
-      # and rewrite pkgs/opencode-rune.nix when a new dev build ships.
+      # Exposed so `nix-update --flake opencode-rune` can rewrite pkgs/opencode-rune.nix.
       packages.${system} = {
         opencode-rune = extraSpecialArgs.opencode-rune;
         liquidglass-widgets = extraSpecialArgs.liquidglass-widgets;
       };
 
-      # One-command update: asks GitHub for the newest release, rewrites
-      # version + hash in pkgs/opencode-rune.nix, then builds it to check.
+      # Latest GitHub release into pkgs/opencode-rune.nix, then builds it.
       # Run from the repo root: `nix run .#update-opencode-rune`.
       apps.${system}.update-opencode-rune = {
         type = "app";

@@ -343,10 +343,9 @@ in
     rustfmt
     clippy
 
-    # C/C++ debuggers and build backend. The clang *compiler* is deliberately
-    # not installed here: its wrapper ships bin/ld.gold, which collides with
-    # gcc's in the Home Manager buildEnv. Use `clang` from a project devShell
-    # (e.g. `pkgs.mkShell { packages = [ pkgs.clang ]; }`) when needed;
+    # C/C++ debuggers and build backend. The clang compiler itself is left
+    # out: its wrapper ships bin/ld.gold, which collides with gcc's in the
+    # Home Manager buildEnv. Use `clang` from a project devShell when needed;
     # clangd/clang-format still come from clang-tools above.
     gdb
     lldb
@@ -357,7 +356,7 @@ in
     git-lfs
 
     # Shell / config scripting: jq for hyprctl -j, shellcheck for the
-    # hand-written scripts, stylua now that the Hyprland config is Lua
+    # hand-written scripts, stylua for the Lua config
     jq
     yq-go
     shellcheck
@@ -405,8 +404,7 @@ in
     };
   };
 
-  # VSCodium writes to its settings.json when you change settings in the UI;
-  # home-manager links it into the read-only store, so replace it with a
+  # VSCodium rewrites settings.json, which HM links read-only, so make a
   # writable copy after every switch.
   home.activation.makeVscodiumSettingsWritable = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     settings="$HOME/.config/VSCodium/User/settings.json"
@@ -416,9 +414,8 @@ in
     rm -f "$HOME/.config/VSCodium/User/settings.json.backup"
   '';
 
-  # Zed auto-downloads some language servers (e.g. package-version-server) as
-  # generic dynamically-linked binaries, which NixOS cannot execute. Patch them
-  # to use the Nix dynamic loader whenever zed pulls a fresh copy.
+  # Zed downloads some language servers as generic dynamically linked
+  # binaries that NixOS cannot exec; repoint them at the Nix loader.
   home.activation.patchZedLanguageServers = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     for server in $HOME/.local/share/zed/languages/*/*; do
       [ -f "$server" ] || continue

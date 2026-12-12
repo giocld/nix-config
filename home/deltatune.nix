@@ -1,8 +1,8 @@
 { deltatune, pkgs, ... }:
 
 let
-  # DeltaTune's overlay is part of the Hyprland session. Under KDE it should
-  # simply not start; exiting 0 keeps Restart=on-failure from looping.
+  # The overlay belongs to the Hyprland session; under KDE exit 0 so
+  # Restart=on-failure does not loop.
   deltatuneGuard = pkgs.writeShellScript "deltatune-guard" ''
     if [ "$XDG_CURRENT_DESKTOP" = "KDE" ]; then
       echo "deltatune: KDE session, not starting" >&2

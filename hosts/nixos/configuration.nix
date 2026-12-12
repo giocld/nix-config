@@ -10,37 +10,35 @@
     efi.canTouchEfiVariables = true;
     systemd-boot = {
       enable = true;
-      # 256M ESP: each generation's kernel+initrd is ~27M, so keep few.
+      # 256M ESP, ~27M per generation: keep few.
       configurationLimit = 5;
-      # Best resolution the firmware offers; only visible when holding Space.
+      # Max firmware resolution; only visible while holding Space.
       consoleMode = "max";
     };
     timeout = 0;
   };
 
   boot.kernelParams = [
-    # Disable PSR (Panel Self Refresh): known to break s2idle resume on AMD APUs.
+    # Disable PSR: breaks s2idle resume on AMD APUs.
     "amdgpu.dcdebugmask=0x10"
-    # Keep the scanout framebuffer in contiguous memory instead of scattered
-    # pages: the scatter-gather display path can wedge the whole resume on
-    # Krackan Point (Ryzen AI 3xx) s2idle. Free workaround, no visible cost.
+    # Scatter-gather display path can wedge the whole resume on Krackan Point
+    # (Ryzen AI 3xx) s2idle; a contiguous framebuffer avoids it.
     "amdgpu.sg_display=0"
-    # Don't keep the ACPI BGRT (Lenovo firmware logo) on the framebuffer.
+    # Drop the firmware BGRT logo from the framebuffer.
     "bgrt_disable"
     # Suppress boot text flashes between firmware, kernel and Plymouth.
     "vt.global_cursor_default=0"
     "udev.log_level=3"
     "systemd.show_status=0"
-    # Use the firmware framebuffer for the splash immediately instead of
-    # waiting for amdgpu (which only appears from udev coldplug ~6s in).
+    # Use the firmware framebuffer for the splash so it shows before amdgpu
+    # appears from udev coldplug, ~6s in.
     "plymouth.use-simpledrm=1"
   ];
 
   # Errors only on the console (default is 4); Plymouth covers the rest.
   boot.consoleLogLevel = 3;
 
-  # No disk swap partition (and suspend is disabled anyway) — use compressed
-  # RAM instead. 14GiB RAM with zstd ~3:1 gives useful headroom before OOM.
+  # No disk swap; zram with zstd gives ~3:1 on 14GiB of RAM before OOM.
   zramSwap = {
     enable = true;
     memoryPercent = 50;
@@ -58,15 +56,14 @@
 
   networking.hostName = "nixos";
   networking.firewall.checkReversePath = "loose";
-  # LocalSend: single port for both transfer and multicast discovery
-  # (224.0.0.167:53317).
+  # LocalSend uses one port for transfer and multicast discovery.
   networking.firewall.allowedTCPPorts = [ 53317 ];
   networking.firewall.allowedUDPPorts = [ 53317 ];
   networking.networkmanager = {
     enable = true;
     wifi.backend = "iwd";
-    # Tested 2026-10-18: powersave off -> 258 to 286Mbit/s, ping jitter
-    # 7.5ms to 0.5ms. Costs a bit more idle battery.
+    # Powersave off: ~258 to 286Mbit/s and ping jitter 7.5ms to 0.5ms,
+    # at some cost in idle battery.
     wifi.powersave = false;
   };
   networking.wireless.iwd = {
@@ -74,8 +71,8 @@
     settings.Settings.AlwaysRandomizeAddress = true;
   };
 
-  # GC is handled by programs.nh.clean (keep-since 4d, keep 3); enabling
-  # nix.gc as well would just have two timers fighting over the same job.
+  # GC is handled by programs.nh.clean; nix.gc would be a second timer on the
+  # same job.
 
   time.timeZone = "Europe/Athens";
 
@@ -94,14 +91,14 @@
 
   hardware.graphics = {
     enable = true;
-    enable32Bit = true; # Steam / Wine / Proton 32-bit games need 32-bit Mesa+Vulkan
+    enable32Bit = true; # Steam/Wine need 32-bit Mesa+Vulkan
   };
-  # OpenCL via ROCm (gfx1150/1151 supported). Pulls clr + icd.
+  # ROCm OpenCL (gfx1150/1151 supported).
   hardware.amdgpu.opencl.enable = true;
   hardware.uinput.enable = true;
 
-  # iio-sensor-proxy: exposes the accelerometer on the system bus for
-  # iio-hyprland (auto-rotate of the touchscreen display).
+  # iio-sensor-proxy: accelerometer on the system bus for iio-hyprland
+  # auto-rotate.
   hardware.sensor.iio.enable = true;
 
   hardware.bluetooth.enable = true;
@@ -130,9 +127,8 @@
 
   services.logind.settings.Login = {
     HandlePowerKey = "ignore";
-    # STOPGAP while suspend is broken: this machine hard-freezes in the
-    # s2idle cycle, so closing the lid currently means power-cycling. Revert
-    # to "suspend" once the resume hang is fixed (BIOS update / driver fix).
+    # Lid switch ignored: s2idle freezes this machine, so closing the lid means
+    # a power cycle. Revert to "suspend" once the resume hang is fixed.
     HandleLidSwitch = "ignore";
     HandleLidSwitchExternalPower = "ignore";
   };
@@ -141,13 +137,12 @@
     enable = true;
 
     settings = let
-      # Launch via start-hyprland (not the raw Hyprland binary) to avoid the
-      # "started without start-hyprland" startup warning and get proper env setup.
+      # Launch via start-hyprland, not the raw binary: avoids the startup
+      # warning and sets up the environment.
       command = "${pkgs.hyprland}/bin/start-hyprland > /dev/null";
     in {
-      # No initial_session: greetd would auto-login at boot and tuigreet would
-      # never be shown. No `user` override either: the greeter runs as the
-      # dedicated "greeter" user, which the greetd socket permissions expect.
+      # No initial_session: greetd would auto-login at boot and skip tuigreet.
+      # No `user` override: the greeter owns the socket permissions.
       default_session = {
         command = "${pkgs.tuigreet}/bin/tuigreet --cmd '${command}'";
       };
@@ -159,15 +154,13 @@
 
     fish.enable = true;
 
-    # Provide /lib64/ld-linux-x86-64.so.2 so unpatched prebuilt binaries
-    # (e.g. magnitude-cli downloaded by the magnitude launcher) can run.
+    # Provide /lib64/ld-linux-x86-64.so.2 for unpatched prebuilt binaries
+    # (e.g. magnitude-cli).
     nix-ld = {
       enable = true;
 
-      # Global runtime libraries for unpatched prebuilt Linux apps/games,
-      # notably SDL2-based games such as Ren'Py titles. These populate
-      # NIX_LD_LIBRARY_PATH so SDL can dlopen X11/Wayland/OpenGL/audio
-      # backends without a per-game wrapper.
+      # Runtime libraries for unpatched prebuilt games, notably SDL2-based
+      # Ren'Py titles: SDL dlopens X11/Wayland/GL/audio backends from here.
       libraries = with pkgs; [
         alsa-lib
         dbus
@@ -217,22 +210,14 @@
     xfconf.enable = true;
   };
 
-  # Watt: CPU speed & power optimizer. Implements net.hadess.PowerProfiles
-  # on D-Bus, which the waybar "power-profiles-daemon" module uses to show
-  # and switch the power plan (performance / balanced / power-saver).
-  #
-  # Note: the nixpkgs module writes /etc/watt.toml but never points the
-  # daemon at it, so WATT_CONFIG is set below. The custom rules map the
-  # selected plan to real hardware settings, above the built-in adaptive
-  # rules (which stay active for everything the plan rules don't pin).
+  # Watt implements net.hadess.PowerProfiles for waybar. The nixpkgs module writes
+  # /etc/watt.toml without pointing the daemon at it, so WATT_CONFIG is set below.
   services.watt = {
     enable = true;
 
     settings.rule = [
-      # watt's DSL has no string-equality predicate, so each plan is gated on
-      # what its name resolves to: "performance" is a valid governor AND
-      # platform profile, "balanced" only a platform profile, "power-saver"
-      # is neither. Each rule therefore matches exactly one plan.
+      # watt's DSL has no string equality, so plans are gated on what their name
+      # resolves to: "performance" is a governor and profile, "power-saver" neither.
       {
         name = "manual-performance";
         priority = 102;
@@ -288,11 +273,8 @@
 
   systemd.services.watt.environment.WATT_CONFIG = "/etc/watt.toml";
 
-  # Home Manager activation runs before the user session bus exists, and its
-  # `dconfSettings` step starts a throwaway dbus-run-session that bus-activates
-  # org.gtk.vfs.Daemon. Without XDG_RUNTIME_DIR, gvfsd-fuse then falls back to
-  # the legacy $HOME/.gvfs and dies mid-init, leaving a dead FUSE mount that
-  # breaks listing $HOME in Nautilus ("Transport endpoint is not connected").
+  # HM activation runs before the session bus, and the gvfsd-fuse fallback to
+  # $HOME/.gvfs leaves a dead mount that breaks listing $HOME in Nautilus.
   systemd.services."home-manager-gio".environment.GVFS_DISABLE_FUSE = "1";
 
   services = {
@@ -301,8 +283,7 @@
     tumbler.enable = true;
   };
 
-  # Suwayomi: manga reader server (Mihon/Tachiyomi extensions), bundled WebUI
-  # at http://localhost:4567
+  # Suwayomi manga server, bundled WebUI at http://localhost:4567.
   services.suwayomi-server.enable = true;
 
   xdg.portal = {
@@ -310,11 +291,8 @@
     config.common.default = "hyprland";
   };
 
-  # blueman picks its tray backend once at startup: without an SNI watcher
-  # (waybar) it silently falls back to the X11 tray icon, which is invisible
-  # on Wayland. Start it after waybar, and pin the display env because the
-  # session manager may carry a stale socket name (blueman then crashes GTK
-  # init on restart).
+  # blueman picks its tray backend once at startup and without waybar falls back
+  # to an invisible X11 tray; pin the display env, a stale socket crashes GTK init.
   systemd.user.services.blueman-applet = {
     after = [ "waybar.service" ];
     serviceConfig.Environment = "DISPLAY=:0 WAYLAND_DISPLAY=wayland-1";
@@ -407,21 +385,19 @@
   stylix = {
     enable = true;
 
-    # Stylix's release metadata lags nixpkgs/HM 27.05; we track nixpkgs via
-    # follows, so the mismatch check only produces noise.
+    # Stylix's release metadata lags nixpkgs; with follows the check is noise.
     enableReleaseChecks = false;
 
-    # Stylix has no KDE Qt backend ("kde" platform is unsupported). Plasma's
-    # look is owned by plasma-manager + the panel colorizer in home/kde.nix.
+    # Stylix has no KDE Qt backend; Plasma's look comes from plasma-manager and
+    # the panel colorizer in home/kde.nix.
     targets.qt.enable = false;
 
-    # Solitude (omarchy-solitude-theme): muted grey-blue dark palette + its
-    # starry mountaineer wallpaper. desk.png is kept as a fallback in assets.
+    # Solitude palette plus its starry mountaineer wallpaper.
     image = assets.solitude;
 
     polarity = "dark";
 
-    # Same Solitude palette, scaled ~14% darker across every base16 slot.
+    # Same palette, scaled ~14% darker across every base16 slot.
     base16Scheme = assets.solitude-dark;
 
     cursor = {
@@ -454,9 +430,8 @@
   };
   stylix.targets.gnome-text-editor.enable = false;
 
-  # Don't inject Chromium policies (BrowserThemeColor) — it makes Chromium-based
-  # browsers (Helium, Chrome) report "managed by your organisation" and locks
-  # their theme.
+  # Chromium policies make Chromium-based browsers (Helium, Chrome) report
+  # "managed by your organisation" and lock their theme.
   stylix.targets.chromium.enable = false;
 
   home-manager.users.${username} = {
@@ -490,9 +465,8 @@
           position = "auto";
           scale = 1;
 
-          # The panel's EDID advertises 10 bpc (and HDR), but Hyprland
-          # otherwise defaults to 8-bit and warns that wide color gamut is
-          # enabled while the display is not in 10-bit mode.
+          # EDID advertises 10 bpc; Hyprland defaults to 8-bit and then warns
+          # about wide color gamut while the display is not in 10-bit mode.
           bitdepth = 10;
         }
       ];
@@ -510,9 +484,7 @@
         { workspace = "10"; monitor = "eDP-1"; }
       ];
 
-      # NOTE: window decoration lives in home/wm.nix (single source of
-      # truth). Don't re-add an override here; it would silently shadow
-      # the wm.nix values.
+      # Window decoration lives in home/wm.nix; an override here would shadow it.
     };
   };
 

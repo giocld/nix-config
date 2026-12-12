@@ -25,8 +25,8 @@ stdenv.mkDerivation (finalAttrs: {
 
     mkdir -p "$out/share/plasma/plasmoids"
 
-    # Widget packages symlink shared QML/fonts/icons into 1-common with
-    # ../../../../../1-common/..., so it has to sit next to plasmoids/.
+    # Widgets symlink shared QML/fonts/icons into 1-common with
+    # ../../../../../1-common, so it must sit next to plasmoids/.
     cp -a 1-common "$out/share/plasma/1-common"
 
     for dir in packages/*/; do
@@ -39,9 +39,8 @@ stdenv.mkDerivation (finalAttrs: {
       cp -a "$dir"/. "$out/share/plasma/plasmoids/$id/"
     done
 
-    # The weather-panel widget links to a sibling directory literally named
-    # "weather", while packages are installed under their plugin IDs. Resolve
-    # those links against the real weather package.
+    # The weather-panel widget links to a sibling named "weather", not to the
+    # plugin ID, so resolve those links against the real weather package.
     ln -s com.jaxparrow07.macoswidgets.weather \
       "$out/share/plasma/plasmoids/weather"
     find "$out/share/plasma/plasmoids/com.jaxparrow07.macoswidgets.weatherpanel" \

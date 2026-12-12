@@ -46,8 +46,8 @@
       settings.user.email = "georgspiliopouloss@gmail.com";
       settings.user.name = "giocld";
 
-      # delta as the pager for diff/log/show. --color-only keeps the
-      # interactive add/reset filter from re-processing ANSI codes.
+      # delta as pager; --color-only stops the interactive filter from
+      # re-processing ANSI codes.
       settings.core.pager = "delta";
       settings.interactive.diffFilter = "delta --color-only";
 
@@ -57,7 +57,6 @@
         side-by-side = true;
       };
 
-      # Easier-to-read conflict hunks.
       settings.merge.conflictStyle = "zdiff3";
     };
 

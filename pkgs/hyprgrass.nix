@@ -2,7 +2,7 @@
   pname = "hyprgrass";
   version = "0.8.2-unstable-2026-10-29";
 
-  # main after the Lua callback changes; supports the Hyprland 0.57 API.
+  # main, for the Hyprland 0.57 API.
   src = fetchFromGitHub {
     owner = "horriblename";
     repo = "hyprgrass";
@@ -10,8 +10,7 @@
     hash = "sha256-3fKjMzyVIZuV5jB1XPjSGyHE/0LD2jEe56JPbolT9F0=";
   };
 
-  # cmake is only used to find doctest; meson requires the doctest
-  # dependency even when tests are not run (src/gestures/test).
+  # cmake only finds doctest, which meson requires even with tests off.
   dontUseCmakeConfigure = true;
   doCheck = false;
 

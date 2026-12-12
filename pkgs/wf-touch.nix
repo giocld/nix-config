@@ -2,9 +2,8 @@
   pname = "wf-touch";
   version = "0-unstable-2025-06-10";
 
-  # Pinned by hyprgrass (nix/wf-touch.nix @ 0508495, the "pin 0.56.2"
-  # commit): nixpkgs' newer wf-touch changed gesture-action signatures
-  # (exceeds_tolerance), which breaks that hyprgrass build.
+  # Pinned for hyprgrass: newer wf-touch changed the gesture-action signatures
+  # (exceeds_tolerance), which breaks that build.
   src = fetchFromGitHub {
     owner = "WayfireWM";
     repo = "wf-touch";

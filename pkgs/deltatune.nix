@@ -1,11 +1,7 @@
 { lib, stdenv, dotnetCorePackages, SDL2, openal, libGL, libx11, libxext, libxfixes, libxrandr }:
-# NOTE: DeltaTune.dll is patched locally. DisplayService.ReportTextChanged used
-# max(current display, previous display) for the window width, and the hidden
-# previous display's width was never cleared, so after a long track the overlay
-# stayed wide and shorter titles rendered left-aligned with dead space on the
-# right. It now reports only the currently shown display's width, so the window
-# always hugs the text and the right edge stays fixed. Rebuilt from the
-# decompiled v1.2.2 sources with that one change.
+# DeltaTune.dll is patched locally (rebuilt from the decompiled v1.2.2
+# sources): the overlay reports only the shown display's width, so it hugs the
+# text and the right edge stays fixed.
 let
   libs = lib.makeLibraryPath [
     SDL2
@@ -30,8 +26,8 @@ stdenv.mkDerivation {
     runHook preInstall
     mkdir -p $out/bin $out/lib/deltatune $out/share/deltatune
     cp -r . $out/lib/deltatune
-    # Settings.json lives in a writable copy, so keep the default out of lib/
-    # and install it there only when the user has no settings yet.
+    # Keep the default Settings.json out of lib/; the wrapper seeds a writable
+    # copy only when the user has no settings yet.
     install -m644 Settings.json $out/share/deltatune/Settings.json
     rm $out/lib/deltatune/Settings.json
 

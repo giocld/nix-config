@@ -24,26 +24,22 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "opencode-rune";
   version = "0.0.0-dev-578";
 
-  # Alpha dev build published by the OpenCode team. To upgrade, from the repo
-  # root run:
-  #   nix run .#update-opencode-rune
-  # It finds the newest GitHub release, rewrites `version` and `hash` below,
-  # and builds the package to verify it. Manual fallback: fetch the new .deb's
-  # SRI with `nix store prefetch-file --hash-type sha256 --json <url>`.
+  # Alpha dev build from GitHub releases. Update with
+  # `nix run .#update-opencode-rune`; manual fallback: `nix store prefetch-file
+  # --hash-type sha256 --json <url>` for the hash.
   src = fetchurl {
     url = "https://github.com/anomalyco/opencode-rune/releases/download/v${finalAttrs.version}/OpenCode-Rune-${finalAttrs.version}-linux-x64.deb";
     hash = "sha256-IX3ImqjcBryWUuMxrGjROk61clof8xrjXLgXrA+BbYg=";
   };
 
-  # Upstream only ships a Debian package for Linux. Pull it apart with dpkg
-  # instead of pulling in an FHS environment.
+  # Upstream ships only a Debian package; unpack it with dpkg instead of an
+  # FHS environment.
   nativeBuildInputs = [ dpkg autoPatchelfHook makeWrapper ];
 
   buildInputs = [ stdenv.cc.cc.lib ];
 
-  # The desktop binary dlopen()s these at runtime; they are not DT_NEEDED, so
-  # autoPatchelfHook can't see them. The UI renders through wgpu/Vulkan; the
-  # rest back the windowing system, input and fonts.
+  # dlopen()ed at runtime, so autoPatchelfHook cannot see them. wgpu/Vulkan
+  # does the rendering; the rest back windowing, input and fonts.
   runtimeLibs = [
     alsa-lib
     fontconfig
@@ -63,8 +59,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   unpackCmd = "dpkg-deb --extract $curSrc .";
 
-  # dpkg lays everything under ./usr; keep the extraction root instead of
-  # letting stdenv move into the single top-level directory.
+  # dpkg extracts everything under ./usr; keep the extraction root.
   sourceRoot = ".";
 
   dontBuild = true;
@@ -77,18 +72,15 @@ stdenv.mkDerivation (finalAttrs: {
     install -m755 usr/bin/opencode-rune $out/bin/opencode-rune
 
     cp -a usr/share/opencode-rune $out/share/
-    # Drop the bundled sidecar CLI so Rune falls back to the system `opencode`
-    # on PATH. With the bundled one, Rune (1) demands an exact version match
-    # and kills any background service started by the TUI, and (2) copies the
-    # CLI to ~/.local/share/rune-opencode/cli/<version>/ and reuses that copy
-    # until the version changes; after a rebuild + GC its ELF interpreter (an
-    # old glibc store path) is gone, so spawning it fails with ENOENT.
+    # Drop the bundled sidecar CLI so Rune uses the system `opencode`: the
+    # bundled one demands an exact version match, and its cached copy in
+    # ~/.local/share/rune-opencode breaks after a GC (its interpreter is gone).
     rm $out/share/opencode-rune/opencode-cli $out/share/opencode-rune/opencode-cli.version
     cp -a usr/share/applications $out/share/
     cp -a usr/share/icons $out/share/
 
-    # Launch by absolute path so the entry works in sessions whose PATH does
-    # not include ~/.nix-profile/bin.
+    # Launch by absolute path so the entry works in sessions without
+    # ~/.nix-profile/bin on PATH.
     substituteInPlace $out/share/applications/opencode-rune.desktop \
       --replace-fail "Exec=opencode-rune" "Exec=$out/bin/opencode-rune"
 

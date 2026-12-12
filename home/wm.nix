@@ -11,10 +11,8 @@
 let
   colors = config.lib.stylix.colors.withHashtag;
 
-  # SUPER + ALT + T: toggle the IdeaPad touchscreen (palm rejection while
-  # inking); the pen digitizer is unaffected. Hyprland 0.56 with the Lua
-  # config system rejects `hyprctl keyword`, so runtime device config goes
-  # through `hl.device`. A state file tracks the toggle across invocations.
+  # SUPER + ALT + T: toggle the IdeaPad touchscreen; the pen is unaffected.
+  # Hyprland 0.56 with Lua config rejects `hyprctl keyword`, so use `hl.device`.
   touch-toggle = pkgs.writeShellScriptBin "touch-toggle" ''
     dev="wacom-hid-53ec-finger"
     state="''${XDG_STATE_HOME:-$HOME/.local/state}/touchscreen-disabled"
@@ -31,14 +29,13 @@ let
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
 
-  # Hyprlock single-instance wrapper. The keybind and swayidle may race, and
-  # hyprlock exits with an error when an instance already holds the lock.
+  # hyprlock errors out when a lock is already held, and the keybind and
+  # swayidle can race, so guard with pidof.
   lock = pkgs.writeShellScriptBin "lock" ''
     pidof hyprlock >/dev/null 2>&1 || exec ${pkgs.hyprlock}/bin/hyprlock "$@"
   '';
 
-  # SUPER + C: pick a clipboard-history entry in anyrun (stdin plugin) and
-  # copy it. An empty pick (Esc) leaves the clipboard untouched.
+  # SUPER + C: pick a clipboard-history entry in anyrun (stdin plugin).
   clip-picker = pkgs.writeShellScriptBin "clip-picker" ''
     selection="$(cliphist list | anyrun --plugins libstdin.so)"
     [[ -n "$selection" ]] && cliphist decode <<<"$selection" | wl-copy
@@ -74,16 +71,14 @@ in
     executable = true;
   };
 
-  # Power plan picker (fuzzel dmenu, same style as audio-menu); talks to
-  # watt's net.hadess.PowerProfiles D-Bus interface. Bound to the waybar
-  # battery module's on-click: click the battery % to pick a plan.
+  # Power plan picker (fuzzel dmenu, watt's net.hadess.PowerProfiles on D-Bus);
+  # opened by clicking the waybar battery module.
   home.file.".local/bin/power-menu" = {
     source = ./files/.local/bin/power-menu;
     executable = true;
   };
 
-  # Keyboard layout picker (anyrun stdin plugin: fuzzy search, same as
-  # clip-picker); opened by clicking the waybar language module.
+  # Keyboard layout picker (anyrun stdin plugin); clicked from the waybar language module.
   home.file.".local/bin/layout-menu" = {
     source = ./files/.local/bin/layout-menu;
     executable = true;
@@ -95,15 +90,12 @@ in
     executable = true;
   };
 
-  # Waycat font: maps the catloop.sh letters (A–E running, G–N sleeping)
-  # to animated cat frames. Required for the cat to render at all.
+  # Waycat font: maps catloop.sh letters to cat frames; the cat renders nothing without it.
   home.file.".local/share/fonts/Waycat.ttf" = {
     source = ./files/.local/share/fonts/Waycat.ttf;
   };
 
-  # Hyprstellar hyprlock theme: geometry as-is, but recolored to the Solitude
-  # palette and Monocraft in wm.nix (see programs.hyprlock.extraConfig).
-  # (Its PNG assets were unused and have been removed.)
+  # Hyprstellar's hyprlock theme, recoloured to the Solitude palette
 
   home.file.".config/hypr/hyprlock/battery.sh" = {
     source = ./files/.config/hypr/hyprlock/battery.sh;
@@ -126,8 +118,8 @@ in
 
       settings = builtins.fromJSON (builtins.readFile ./files/.config/swaync/config.json);
 
-      # The Hyprstellar CSS is written for pywal's @foreground/@colorN names.
-      # Feed it the Stylix (Solitude) palette instead of pywal.
+      # The Hyprstellar CSS expects pywal's @foreground/@colorN names; feed it
+      # the Stylix (Solitude) palette instead.
       style =
         let
           c = config.lib.stylix.colors.withHashtag;
@@ -165,14 +157,11 @@ in
     cliphist.enable = true;
   };
 
-  # Touchscreen extras: auto-rotation from the IIO accelerometer, riding
-  # graphical-session.target like the other session services (the
-  # nixos-fake-graphical-session target brings it up).
+  # Touchscreen extras: auto-rotation from the IIO accelerometer, on
+  # graphical-session.target like the other session services.
   systemd.user.services = {
-    # These belong to the Hyprland session. /run/user/<uid>/hypr only exists
-    # while Hyprland is running, so Plasma skips them (swaync otherwise
-    # D-Bus-activates itself on every notification and takes over
-    # org.freedesktop.Notifications from plasmashell).
+    # Gated on %t/hypr, which only exists while Hyprland runs, so Plasma skips
+    # them (swaync would otherwise take over org.freedesktop.Notifications).
     swaync.Unit.ConditionPathIsDirectory = [ "%t/hypr" ];
     hyprpaper.Unit.ConditionPathIsDirectory = [ "%t/hypr" ];
 
@@ -183,9 +172,8 @@ in
         PartOf = [ "graphical-session.target" ];
       };
       Service = {
-        # iio-hyprland drives Hyprland's own display config. Under Plasma
-        # there is no Hyprland socket, so wait briefly for one and then exit
-        # cleanly instead of crash-looping against a missing compositor.
+        # Under Plasma there is no Hyprland socket, so wait briefly and exit
+        # cleanly instead of crash-looping.
         ExecStart = "${pkgs.writeShellScript "iio-hyprland-guard" ''
           for _ in $(seq 1 20); do
             if "${pkgs.hyprland}/bin/hyprctl" monitors >/dev/null 2>&1; then
@@ -199,8 +187,7 @@ in
         ''}";
         Restart = "on-failure";
         RestartSec = 2;
-        # It shells out to `hyprctl monitors -j | jq` and rotates via
-        # `hyprctl eval` (Hyprland 0.56 Lua config); both must be on PATH.
+        # It shells out to hyprctl and jq, so both must be on PATH.
         Environment = "PATH=${pkgs.jq}/bin:${pkgs.hyprland}/bin:/run/current-system/sw/bin";
       };
       Install.WantedBy = [ "graphical-session.target" ];
@@ -293,16 +280,14 @@ in
         ];
 
         "hyprland/workspaces" = {
-          # Pin tiles 1-5 on every monitor (keys are monitor names / "*",
-          # NOT workspace ids). Clicking a tile switches to it; waybar 0.16
-          # emits the Lua hl.dsp protocol itself when Hyprland is Lua-configured.
+          # Pin 5 tiles on every monitor; the key is a monitor name ("*"), not a workspace id.
           persistent-workspaces = {
             "*" = 5;
           };
         };
 
-        # Follow the internal keyboard only: other devices (e.g. the
-        # Bluetooth "(avrcp)" keyboard) break waybar's layout-event parsing.
+        # Internal keyboard only: other devices (e.g. the Bluetooth keyboard)
+        # break waybar's layout-event parsing.
         "hyprland/language" = {
           keyboard-name = "at-translated-set-2-keyboard";
           on-click = "/home/${username}/.local/bin/layout-menu";
@@ -313,8 +298,7 @@ in
           tooltip-format = "{:%d/%m/%y}";
         };
 
-        # Matches the repo's README exactly: NO interval (waybar runs the
-        # endless catloop.sh once and keeps reading its output).
+        # No interval: catloop.sh runs forever and waybar keeps reading its output.
         "custom/cpucat" = {
           exec = "~/.local/bin/catloop.sh";
           spacing = 1;
@@ -322,8 +306,7 @@ in
           tooltip = true;
         };
 
-        # Icon status: text labels looked bad twice (plain, then two-tone).
-        # Glyphs come from the nerd-patched Monocraft, same family as the text.
+        # Nerd Font glyphs, from the same family as the bar text.
         "network#wifi" = {
           interface = "wlan0";
           format-linked = "eth";
@@ -343,8 +326,7 @@ in
           on-click-middle = "exec swayosd-client --output-volume=mute-toggle";
         };
 
-        # Battery % doubles as the power plan picker: clicking it opens the
-        # fuzzel power-menu (watt / net.hadess.PowerProfiles on D-Bus).
+        # Clicking the battery % opens the fuzzel power-menu.
         battery = {
           format = "{icon} {capacity}%";
           format-icons = [ "" "" "" "" "" ];
@@ -405,9 +387,8 @@ in
     hyprlock = {
       enable = true;
 
-      # Layout from xeji01/hyprstellar/hyprlock.conf. The @...@ tokens are
-      # filled with this rice's Stylix palette and wallpaper; fonts are
-      # Monocraft (set in the dotfile itself) to match everything else.
+      # From xeji01/hyprstellar/hyprlock.conf; the @...@ tokens are filled with
+      # the Stylix palette and wallpaper.
       extraConfig =
         let
           c = config.lib.stylix.colors;
@@ -438,7 +419,7 @@ in
           (builtins.readFile ./files/.config/hypr/hyprlock.conf);
     };
 
-    # Kept as a fallback; the keybind and idle daemon use hyprlock now.
+    # Fallback only; the keybind and swayidle use hyprlock.
     swaylock.enable = true;
 
     kitty = {
@@ -463,11 +444,8 @@ in
       variables = [ ];
     };
 
-    # Load Hyprspace during config parse so its Lua API (hl.plugin.overview.*)
-    # is available to binds. With configType = "lua", the `plugins` option
-    # renders hl.plugin.load(...) before settings, so plugin dispatchers work.
-    # hyprgrass (touchscreen gestures) is built against this exact Hyprland
-    # (see pkgs/hyprgrass.nix) — version mismatches crash the compositor.
+    # Hyprspace must load at config parse so its Lua API (hl.plugin.overview.*)
+    # reaches the binds; hyprgrass is pinned to this Hyprland (pkgs/hyprgrass.nix).
     plugins = [
       pkgs.Hyprspace
       pkgs.hyprgrass
@@ -484,29 +462,21 @@ in
       ];
 
       config = {
-        # hyprgrass: docs recommend cranking sensitivity up from 1.0 on
-        # direct-touch screens (laptop touchscreens).
+        # hyprgrass docs recommend sensitivity well above 1.0 on direct-touch screens.
         plugin = {
           hyprgrass = {
             sensitivity = 4.0;
 
-            # New hyprgrass for Hyprland 0.57 dropped
-            # resize_on_border_long_press; do not set it here.
+            # This hyprgrass dropped resize_on_border_long_press; do not set it.
           };
         };
 
-        # Stock Hyprland touch handling (no plugin): the 3-finger horizontal
-        # gesture above also fires from the touchscreen. Integer, not bool —
-        # the config value is an int. It must live under `config`, because a
-        # top-level `gestures` key gets render-prefix-matched to hl.gestures()
-        # (which doesn't exist in 0.56.2); under `config` it becomes
-        # hl.config({ gestures = { workspace_swipe_touch = 1 } }).
+        # Must live under `config`: a top-level `gestures` key render-prefix-matches
+        # hl.gestures(), which does not exist in 0.56. Also an int, not a bool.
         gestures = {
           workspace_swipe_touch = 1;
         };
 
-        # Single source of truth for decoration (the host-file mkForce
-        # override was removed). Values are the ones that were live.
         decoration = {
           blur = {
             enabled = true;
@@ -544,8 +514,7 @@ in
           gaps_out = 1;
           layout = "dwindle";
 
-          # Inactive border intentionally stays stylix base03 (#7f7f7f):
-          # the darker base01 frame looked worse.
+          # Inactive border color comes from stylix (base03); not set here.
         };
 
         group = {
@@ -568,10 +537,8 @@ in
           repeat_delay = 200;
 
           touchpad = {
-            # false = software button areas, so a physical press in the
-            # bottom-right corner is a right click. Two-finger tap still
-            # right-clicks via tap_to_click. (true = clickfinger: presses
-            # are read by finger count and the corner zones are disabled.)
+            # false = software button areas, so a bottom-right press is a right
+            # click; clickfinger reads finger count and drops the corner zones.
             clickfinger_behavior = false;
             disable_while_typing = false;
             natural_scroll = true;
@@ -580,14 +547,8 @@ in
         };
       };
 
-      # kitty restores the state of the last closed window (part of
-      # remember_window_size, on by default). After a maximized/fullscreen
-      # kitty gets closed, ~/.cache/kitty/main.json caches "maximized" and
-      # every new terminal sends xdg set_maximized at map — which Hyprland
-      # 0.56's rewritten maximize handling turns into "move to the other
-      # monitor's active workspace + apply fullscreen". Ignore those
-      # requests from terminals entirely (upstream ships the same rule for
-      # all apps in example/hyprland.lua).
+      # kitty restores the last window's maximized state, which Hyprland 0.56
+      # turns into a move to the other monitor plus fullscreen; suppress that.
       window_rule = [
         {
           name = "suppress-kitty-maximize";
@@ -613,9 +574,7 @@ in
           float = true;
         }
 
-        # DeltaTune now-playing overlay: no border/shadow/blur around the words,
-        # never steal focus from the working window when a track changes, and
-        # stay visible on every workspace (pin, floating-only).
+        # DeltaTune now-playing overlay: undecorated, no focus steal, pinned everywhere.
         {
           name = "deltatune-overlay";
           match = {
@@ -632,9 +591,7 @@ in
 
       ];
 
-      # Glassy surfaces: blur whatever is behind the SwayNC control center, the
-      # floating notification cards and the waybar (the CSS supplies the
-      # translucent tint).
+      # Blur behind swaync and waybar; the CSS supplies the translucent tint.
       layer_rule = [
         {
           name = "swaync-control-center";
@@ -662,8 +619,7 @@ in
         }
       ];
 
-      # 3-finger horizontal swipe switches workspaces
-      # (replaces the removed gestures.workspace_swipe option)
+      # 3-finger horizontal swipe switches workspaces.
       gesture = [
         {
           fingers = 3;
@@ -672,13 +628,10 @@ in
         }
       ];
 
-      # hyprgrass touchscreen gestures. The quoted key renders as
-      # hl.plugin.hyprgrass.bind({...}) in hyprland.lua (the Home Manager
-      # Lua backend maps every settings key to hl.<key>(...)).
+      # The quoted key renders as hl.plugin.hyprgrass.bind({...}); the Lua backend
+      # maps every settings key to hl.<key>(...).
       "plugin.hyprgrass.bind" = [
-        # Press-and-hold a window (~400ms), then drag: moves it around its
-        # workspace — tiled windows swap tiles, floating ones follow the
-        # finger. Same as SUPER + left-drag with the trackpad/mouse.
+        # Hold, then drag: move the window (SUPER + left-drag equivalent).
         {
           pattern = {
             kind = "longpress";
@@ -688,8 +641,7 @@ in
           mouse = true;
         }
 
-        # Two-finger press-and-hold, then drag: resize the window
-        # (equivalent of SUPER + right-drag).
+        # Two-finger hold, then drag: resize (SUPER + right-drag equivalent).
         {
           pattern = {
             kind = "longpress";
@@ -699,8 +651,7 @@ in
           mouse = true;
         }
 
-        # Swipe from the bottom edge upward: Hyprspace overview
-        # (phone-like home gesture; waybar buttons still tap fine).
+        # Swipe up from the bottom edge: Hyprspace overview.
         {
           pattern = {
             kind = "edge";
@@ -719,7 +670,7 @@ in
           action = lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
         }
 
-        # Four-finger tap: kill the focused window (deliberately awkward).
+        # Four-finger tap: kill the focused window.
         {
           pattern = {
             kind = "tap";
@@ -811,7 +762,7 @@ in
           ];
         }
 
-        # SUPER + ALT + T: toggle touchscreen (palm rejection while inking)
+        # SUPER + ALT + T: toggle touchscreen
         {
           _args = [
             "SUPER + ALT + T"
@@ -1016,9 +967,6 @@ in
             (lib.generators.mkLuaInline "hl.dsp.group.next()")
           ];
         }
-
-        # NOTE: SUPER+D once toggled group.prev here too, but vesktop owns
-        # SUPER+D (below) and group.prev already lives on SUPER+TAB.
 
         # focus / move between nodes
         {
@@ -1345,7 +1293,7 @@ in
           ];
         }
 
-        # mouse binds (old bindm)
+        # mouse binds
         {
           _args = [
             "SUPER + mouse:272"

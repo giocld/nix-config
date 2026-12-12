@@ -1,9 +1,5 @@
-# KDE Plasma 6 (Liquid Glass) user configuration.
-#
-# Colours are generated from the same stylix Solitude Dark palette Hyprland
-# uses, so KDE doesn't introduce a second colour scheme. The glass material
-# comes from kwin-effects-glass + Panel Colorizer (packaged in
-# hosts/nixos/kde.nix); panel/widget layout is declarative here.
+# KDE Plasma 6 (Liquid Glass). Colours reuse the stylix palette so KDE does not
+# add a second scheme; the glass effects and widgets live in hosts/nixos/kde.nix.
 {
   config,
   lib,
@@ -166,8 +162,7 @@ let
       };
     };
 
-  # Light glass overlay for the top panel only. Keeps the previous
-  # Utterly-Round bar but raises its background lightness.
+  # Light glass overlay for the top panel (Utterly-Round layout).
   topGlass = {
     plasmaPanelColorizer = {
       general = {
@@ -246,9 +241,8 @@ let
     };
   };
 
-  # The reference liquid look needs a dark backdrop: at 7-35% tint the bar
-  # vanishes against the bright Solitude wallpaper. Keep the same image but
-  # darken it, so the frosted panels read as glass instead of disappearing.
+  # The glass tint needs a dark backdrop, so darken the wallpaper instead of
+  # swapping it.
   darkWallpaper =
     pkgs.runCommand "solitude-darkened.png"
       {
@@ -262,12 +256,11 @@ in
 {
   imports = [ inputs.plasma-manager.homeModules.plasma-manager ];
 
-  # Installed to ~/.local/share/color-schemes; plasma-manager selects it.
+  # Installed under ~/.local/share/color-schemes; plasma-manager selects it.
   xdg.dataFile."color-schemes/${schemeSlug}.colors".text = colorscheme;
 
-  # Kitty's desktop entry has Icon=kitty, which Papirus doesn't ship (hence
-  # the question-mark dock icon). A launcher-only override fixes the icon
-  # without touching Kitty's own config.
+  # Papirus has no Icon=kitty, hence a launcher-only override with
+  # utilities-terminal; Kitty's own config stays untouched.
   xdg.dataFile."applications/kitty-terminal.desktop".text = ''
     [Desktop Entry]
     Type=Application
@@ -279,8 +272,7 @@ in
     StartupWMClass=kitty
   '';
 
-  # The old user-local Spotify desktop file points at a deleted
-  # ~/.local/share/spotify/spotify. Pin the Nix-installed package instead.
+  # Override the stale user-local Spotify entry; pin the Nix package.
   xdg.dataFile."applications/spotify-gio.desktop".text = ''
     [Desktop Entry]
     Type=Application
@@ -293,8 +285,7 @@ in
     TryExec=spotify
   '';
 
-  # Zed/Vesktop's packaged desktop files use bare icon names that Colloid
-  # doesn't ship; use the names it does ship.
+  # Zed/Vesktop ship bare icon names Colloid lacks; use the names it has.
   xdg.dataFile."applications/zed-gio.desktop".text = ''
     [Desktop Entry]
     Type=Application
@@ -317,7 +308,7 @@ in
     StartupWMClass=vesktop
   '';
 
-  # Helium has no icon in Colloid; use the Chromium icon (it is Chromium-based).
+  # Helium has no icon in Colloid; use the Chromium one.
   xdg.dataFile."applications/helium-gio.desktop".text = ''
     [Desktop Entry]
     Type=Application
@@ -332,14 +323,13 @@ in
   programs.plasma = {
     enable = true;
 
-    # Keep plasma-manager's hands off settings it doesn't manage.
+    # Leave settings plasma-manager does not manage alone.
     overrideConfig = false;
     immutableByDefault = false;
 
     workspace = {
       colorScheme = schemeSlug;
-      # Rounded, translucent Plasma style (follows Solitude Dark) and its
-      # matching Aurorae window decoration.
+      # Utterly-Round Plasma style and its matching Aurorae decoration.
       theme = "Utterly-Round";
       windowDecorations = {
         library = "org.kde.glass";
@@ -355,7 +345,7 @@ in
       wallpaperFillMode = "preserveAspectCrop";
     };
 
-    # KDE-only fonts. The Hyprland/stylix font stays Monocraft.
+    # KDE-only fonts; Hyprland takes its font from stylix.
     fonts = {
       general = {
         family = "Inter";
@@ -383,9 +373,8 @@ in
       };
     };
 
-    # No idle suspend/blank/dim and no automatic screen locking. The machine
-    # does not resume reliably from s2idle, and a desktop session shouldn't
-    # put itself to sleep.
+    # No idle suspend, display blank or dim, and no auto-lock: the machine
+    # does not resume reliably from s2idle.
     powerdevil = {
       AC = {
         autoSuspend.action = "nothing";
@@ -414,8 +403,8 @@ in
       lockOnResume = false;
     };
 
-    # Windows-like keyboard tiling. Top/bottom halves move to Shift+Up/Down so
-    # Meta+Up/Down behave like Windows (maximize / minimize).
+    # Windows-style tiling: half tiles on Meta+Left/Right, maximize/minimize
+    # on Meta+Up/Down.
     shortcuts.kwin = {
       "Window Quick Tile Left" = "Meta+Left";
       "Window Quick Tile Right" = "Meta+Right";
@@ -428,8 +417,7 @@ in
 
     kwin = {
       effects = {
-        # Glass is a blur fork: don't run the stock blur on top of it, and
-        # translucency defeats the glass shader.
+        # Glass is a blur fork; stock blur and translucency would fight it.
         blur.enable = false;
         translucency.enable = false;
       };
@@ -457,8 +445,7 @@ in
           panelopacityEnabled = true;
         };
 
-        # KZones: drag a window to the top edge for Windows-Snap-Layouts-style
-        # zone cards; edges also snap into the configured zones.
+        # KZones: drag to the top edge for Windows-style zone cards.
         "Script-kzones" = {
           enableZoneSelector = true;
           enableZoneOverlay = true;
@@ -467,8 +454,7 @@ in
           rememberWindowGeometries = true;
         };
 
-        # KDE-Rounded-Corners. Radius matches the glass effect so the blur
-        # region and the window mask line up.
+        # Radius matches the glass effect so blur and window mask line up.
         "Round-Corners" = {
           Size = 12;
           InactiveCornerRadius = 12;
@@ -486,9 +472,8 @@ in
           InactiveSecondOutlineThickness = 0;
         };
 
-        # kwin-effects-glass KConfig group. Values lean into refraction +
-        # edge lighting while leaving the palette alone (TintColor is fully
-        # transparent, so the colour scheme and wallpaper show through).
+        # kwin-effects-glass: refraction and edge lighting, with TintColor fully
+        # transparent so the scheme and wallpaper show through.
         "Effect-blurplus" = {
           BlurStrength = 14;
           BlurFinetune = 3;

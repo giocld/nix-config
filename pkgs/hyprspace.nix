@@ -5,15 +5,14 @@
   src = fetchFromGitHub {
     owner = "KZDKM";
     repo = "Hyprspace";
-    # main: "Chase hyprland 0.57" + the 0.57.0 hyprpm pin.
+    # main, pinned for the Hyprland 0.57 API.
     rev = "8345bf6f623d486ca3f87f416ccf1412416eef08";
     hash = "sha256-4b3RPW+fEP0HLFFnY3JnRgeAspgpWa1Cjzlq3UKmQLk=";
   };
 
-  # Hyprspace's meson.build globs all *.cpp under the source root, which
-  # includes the meson build dir nixpkgs creates inside it. Newer meson
-  # writes (and later deletes) meson-private/sanity_check_for_cpp.cpp there,
-  # so the glob must skip ./build or ninja fails on the missing file.
+  # meson.build globs all *.cpp under the source root, including the in-tree
+  # build dir, where newer meson writes and deletes
+  # meson-private/sanity_check_for_cpp.cpp; the glob must skip ./build.
   postPatch = ''
     substituteInPlace meson.build \
       --replace-fail "'find', '.', '-name', '*.cpp', check: true" "'find', '.', '-name', '*.cpp', '-not', '-path', './build/*', check: true"
