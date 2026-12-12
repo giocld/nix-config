@@ -52,7 +52,7 @@ in
           };
 
           editor = {
-            fontFamily = "Monocraft";
+            fontFamily = "OpenMono Nerd";
             fontSize = lib.mkForce 12;
             fontLigatures = true;
 
@@ -85,7 +85,7 @@ in
           };
 
           terminal.integrated = {
-            fontFamily = "Monocraft";
+            fontFamily = "OpenMono Nerd";
             minimumContrastRatio = 1;
           };
 

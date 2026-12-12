@@ -13,8 +13,8 @@
 
 
 :root {
-    --tab-font: 'Monocraft';
-    --urlbar-font: 'Monocraft';
+    --tab-font: 'OpenMono Nerd';
+    --urlbar-font: 'OpenMono Nerd';
     
 /* ------------ Tab Font Size ------------ */
 #TabsToolbar, .tabbrowser-tab {

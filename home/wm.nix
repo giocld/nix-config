@@ -508,8 +508,8 @@ in
         group = {
 
           groupbar = {
-            # Tabs fell back to the default font at 8px; match the rice.
-            font_family = "Monocraft";
+            # Use the rice font; the default tab font was too small to read.
+            font_family = "OpenMono Nerd";
             font_size = 12;
             height = 18;
           };

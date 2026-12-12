@@ -99,12 +99,11 @@
 
         serenity-emoji = pkgs.callPackage ./pkgs/serenity-emoji { };
 
+        openmono = pkgs.callPackage ./pkgs/openmono.nix { };
+
         pi = pkgs.callPackage ./pkgs/pi.nix { };
 
-        # Built from nixpkgs-unstable because it needs Rust >= 1.95
-        # (edition 2024), which the pinned stable nixpkgs lacks.
-        # v0.7.0+ bundles libprojectM + git deps, so we use upstream's own flake
-        # package (the `fastpotify` input) rather than a local derivation.
+        # Needs Rust >= 1.95 (edition 2024); upstream's flake pins its own toolchain.
         fastpotify = inputs.fastpotify.packages.${system}.default;
 
         magnitude = pkgs.callPackage ./pkgs/magnitude.nix { };

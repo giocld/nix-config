@@ -1,4 +1,4 @@
-{ username, terminal, assets, inputs, serenity-emoji, lib, pkgs, ... }:
+{ username, terminal, assets, inputs, serenity-emoji, openmono, lib, pkgs, ... }:
 
 {
   imports = [
@@ -426,18 +426,18 @@
       };
 
       serif = {
-        name = "Monocraft";
-        package = pkgs.monocraft;
+        name = "OpenMono Nerd";
+        package = openmono;
       };
 
       sansSerif = {
-        name = "Monocraft";
-        package = pkgs.monocraft;
+        name = "OpenMono Nerd";
+        package = openmono;
       };
 
       monospace = {
-        name = "Monocraft";
-        package = pkgs.monocraft;
+        name = "OpenMono Nerd";
+        package = openmono;
       };
     };
   };
