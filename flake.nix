@@ -56,6 +56,10 @@
       url = "github:4v3ngR/Glass/7f3ec7c5f2759cece144e6513047bfd5cafe4080";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Dependency layer cached separately, so patching Crypt (pkgs/crypt.nix)
+    # recompiles only its own crates.
+    crane.url = "github:ipetkov/crane";
   };
 
   outputs =
@@ -111,6 +115,8 @@
         deltatune = pkgs.callPackage ./pkgs/deltatune.nix { };
 
         opencode-rune = pkgs.callPackage ./pkgs/opencode-rune.nix { };
+
+        crypt = pkgs.callPackage ./pkgs/crypt.nix { craneLib = inputs.crane.mkLib pkgs; };
 
         liquidglass-widgets = pkgs.callPackage ./pkgs/liquidglass-widgets.nix { };
 

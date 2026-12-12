@@ -1,0 +1,45 @@
+diff --git a/apps/desktop/src/native/status.rs b/apps/desktop/src/native/status.rs
+index a7074a7..d45359e 100644
+--- a/apps/desktop/src/native/status.rs
++++ b/apps/desktop/src/native/status.rs
+@@ -271,23 +271,31 @@ fn tray_event(event: rune::TrayEvent) {
+     }
+ }
+ 
+-/// The tray's icon: a tray's rounded outline, 2 px, white on transparent, 32 × 32. Drawn here,
+-/// so the app carries no icon of its own.
++/// The tray's icon: a square envelope outline, 2 px, in the bar's text colour (Solitude
++/// base05) on transparent, 32 x 32, so it sits with the bar's other glyphs.
+ #[cfg(any(target_os = "windows", target_os = "linux"))]
+ fn icon() -> rune::TrayIcon {
+     const SIDE: u32 = 32;
+-    // A rounded box's distance from its edge: negative inside, 0 on it. 2 px of that is drawn.
+-    let distance = |x: f32, y: f32| {
+-        let (w, h, r) = (12.0_f32, 8.0_f32, 3.0_f32);
+-        let (x, y) = ((x - SIDE as f32 / 2.0).abs() - w + r, (y - SIDE as f32 / 2.0).abs() - h + r);
+-        (x.max(0.0).powi(2) + y.max(0.0).powi(2)).sqrt() + x.max(y).min(0.0) - r
++    const INK: [u8; 4] = [0xCA, 0xCC, 0xCC, 0xFF];
++    // The envelope: x 4..28, y 8..24, its flap meeting at (16, 17).
++    let (left, right, top, bottom) = (4.0_f32, 28.0_f32, 8.0_f32, 24.0_f32);
++    let segment = |px: f32, py: f32, (ax, ay): (f32, f32), (bx, by): (f32, f32)| {
++        let (dx, dy) = (bx - ax, by - ay);
++        let t = (((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
++        ((px - ax - t * dx).powi(2) + (py - ay - t * dy).powi(2)).sqrt()
+     };
+     let mut pixels = vec![0_u8; (SIDE * SIDE * 4) as usize];
+     for y in 0..SIDE {
+         for x in 0..SIDE {
+-            if (-2.0..=0.0).contains(&distance(x as f32 + 0.5, y as f32 + 0.5)) {
++            let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
++            let inside = px >= left && px < right && py >= top && py < bottom;
++            let frame = inside && (px < left + 2.0 || px >= right - 2.0 || py < top + 2.0 || py >= bottom - 2.0);
++            let flap = inside
++                && (segment(px, py, (left + 1.0, top + 1.0), (16.0, 17.0)) <= 1.0
++                    || segment(px, py, (right - 1.0, top + 1.0), (16.0, 17.0)) <= 1.0);
++            if frame || flap {
+                 let at = ((y * SIDE + x) * 4) as usize;
+-                pixels[at..at + 4].copy_from_slice(&[255, 255, 255, 255]);
++                pixels[at..at + 4].copy_from_slice(&INK);
+             }
+         }
+     }

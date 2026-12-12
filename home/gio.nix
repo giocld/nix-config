@@ -6,6 +6,7 @@
   magnitude,
   deltatune,
   opencode-rune,
+  crypt,
   pkgs,
   inputs,
   ...
@@ -34,6 +35,7 @@
     magnitude
     deltatune
     opencode-rune
+    crypt
     pkgs.obsidian
     pkgs.zathura
   ];

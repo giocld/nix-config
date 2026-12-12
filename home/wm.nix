@@ -4,6 +4,7 @@
   username,
   terminal,
   pkgs,
+  crypt,
   ...
 }:
 
@@ -199,7 +200,44 @@ in
       };
       Install.WantedBy = [ "graphical-session.target" ];
     };
+
+    # Started at login with its window closed right away (closing only hides
+    # it, so mail keeps syncing); opening Crypt from anyrun reuses this instance.
+    crypt = {
+      Unit = {
+        Description = "Crypt mail (background)";
+        After = [ "graphical-session.target" "swaync.service" ];
+        PartOf = [ "graphical-session.target" ];
+        ConditionPathIsDirectory = [ "%t/hypr" ];
+      };
+      Service = {
+        ExecStart = "${crypt}/bin/inbox";
+        # Wait for the window to map, then close it by class.
+        ExecStartPost = "${pkgs.writeShellScript "crypt-hide" ''
+          for _ in $(seq 1 60); do
+            if ${pkgs.hyprland}/bin/hyprctl clients -j | ${pkgs.jq}/bin/jq -e 'any(.class == "ly.anoma.inbox")' >/dev/null; then
+              exec ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.close({window = "class:^(ly\\.anoma\\.inbox)$"})'
+            fi
+            sleep 0.5
+          done
+        ''}";
+        Restart = "on-failure";
+        RestartSec = 5;
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
   };
+
+  # Crypt's icon: the app asks for "ly.anoma.inbox" by name, so this
+  # user-level scalable icon wins over the packaged PNGs.
+  home.file.".local/share/icons/hicolor/scalable/apps/ly.anoma.inbox.svg".text = ''
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
+      <rect x="2" y="2" width="60" height="60" fill="${colors.base01}" stroke="${colors.base03}" stroke-width="4"/>
+      <rect x="12" y="18" width="40" height="28" fill="none" stroke="${colors.base05}" stroke-width="3"/>
+      <polyline points="13.5,19.5 32,34 50.5,19.5" fill="none" stroke="${colors.base05}" stroke-width="3" shape-rendering="geometricPrecision"/>
+      <rect x="44" y="10" width="12" height="12" fill="${colors.base09}" stroke="${colors.base01}" stroke-width="2"/>
+    </svg>
+  '';
 
   programs = {
     anyrun = {
