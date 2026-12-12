@@ -190,7 +190,7 @@ in
       [Desktop Entry]
       Name=Spotify
       Comment=Play music with the spicetify-patched client
-      Exec=${config.home.homeDirectory}/.local/share/spotify/spotify %U
+      Exec=${config.home.homeDirectory}/.local/bin/spotify %U
       Icon=spotify
       Type=Application
       Terminal=false
@@ -222,6 +222,31 @@ in
   home.file.".local/bin/spicetify-setup.sh" = {
     source = ./files/.local/bin/spicetify-setup.sh;
     executable = true;
+  };
+
+  # Rebuild the patched Spotify copy when it is missing or was patched from a
+  # different store Spotify, then exec it.
+  home.file.".local/bin/spotify" = {
+    executable = true;
+    text = ''
+      #!/usr/bin/env bash
+      set -euo pipefail
+
+      DEST="$HOME/.local/share/spotify"
+      SRC=$(dirname "$(readlink -f "${pkgs.spotify}/bin/spotify")")
+      STAMP="$DEST/.patched-store"
+
+      if [ ! -x "$DEST/.spotify-wrapped" ] || [ "$(cat "$STAMP" 2>/dev/null || true)" != "$SRC" ]; then
+          if command -v notify-send >/dev/null 2>&1; then
+              notify-send -a Spotify "Rebuilding spicetified Spotify" \
+                  "Patching the updated client; first launch can take a minute." || true
+          fi
+          PATH=${pkgs.spotify}/bin:${pkgs.spicetify-cli}/bin:$PATH \
+              "$HOME/.local/bin/spicetify-setup.sh" >&2
+      fi
+
+      exec "$DEST/spotify" "$@"
+    '';
   };
 
   # spicetify writes state into its config dir, so seed a writable copy once.
