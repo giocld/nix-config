@@ -41,6 +41,26 @@ let
     [[ -n "$selection" ]] && cliphist decode <<<"$selection" | wl-copy
   '';
 
+  # GTK4 panel for the AI usage waybar module (Claude, OpenCode Go, Mistral).
+  pythonWithGtk = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
+  giTypelibPath = lib.makeSearchPath "lib/girepository-1.0" [
+    pkgs.gtk4
+    pkgs.graphene
+    pkgs.glib.out
+    pkgs.pango.out
+    pkgs.gdk-pixbuf
+    pkgs.gobject-introspection
+    pkgs.harfbuzz
+    pkgs.cairo
+    pkgs.at-spi2-core
+  ];
+  ai-usage-panel = pkgs.writeShellScriptBin "ai-usage-panel" ''
+    export GI_TYPELIB_PATH="${giTypelibPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+    export XDG_DATA_DIRS="${pkgs.gtk4}/share:${pkgs.adwaita-icon-theme}/share:${pkgs.gsettings-desktop-schemas}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+    export GDK_BACKEND="''${GDK_BACKEND:-wayland}"
+    exec ${pythonWithGtk}/bin/python3 /home/${username}/.local/share/ai-usage/panel.py "$@"
+  '';
+
 in
 {
   home.packages = with pkgs; [
@@ -93,6 +113,19 @@ in
   # Waycat font: maps catloop.sh letters to cat frames; the cat renders nothing without it.
   home.file.".local/share/fonts/Waycat.ttf" = {
     source = ./files/.local/share/fonts/Waycat.ttf;
+  };
+
+  # AI provider usage: waybar module fetcher + GTK popup panel.
+  home.file.".local/bin/ai-usage" = {
+    source = ./files/.local/bin/ai-usage;
+    executable = true;
+  };
+  home.file.".local/bin/ai-usage-panel" = {
+    source = "${ai-usage-panel}/bin/ai-usage-panel";
+    executable = true;
+  };
+  home.file.".local/share/ai-usage/panel.py" = {
+    source = ./files/.local/share/ai-usage/panel.py;
   };
 
   # Hyprstellar's hyprlock theme, recoloured to the Solitude palette
@@ -273,6 +306,7 @@ in
         ];
 
         modules-right = [
+          "custom/ai-usage"
           "network#wifi"
           "pulseaudio"
           "battery"
@@ -304,6 +338,16 @@ in
           spacing = 1;
           format = "{}";
           tooltip = true;
+        };
+
+        # Claude / OpenCode Go / Mistral usage; click opens the panel.
+        "custom/ai-usage" = {
+          exec = "/home/${username}/.local/bin/ai-usage bar";
+          return-type = "json";
+          interval = 60;
+          format = "{}";
+          tooltip = true;
+          on-click = "/home/${username}/.local/bin/ai-usage-panel --toggle";
         };
 
         # Nerd Font glyphs, from the same family as the bar text.
@@ -379,6 +423,14 @@ in
           color: ${colors.base06};
           padding-left: 8px;
           padding-right: 8px;
+        }
+
+        #custom-ai-usage {
+          padding: 0 5px;
+        }
+        #custom-ai-usage.warning,
+        #custom-ai-usage.critical {
+          color: ${colors.base09};
         }
       ''
       + (builtins.readFile ./files/.config/waybar/base.css);
@@ -572,6 +624,21 @@ in
             class = "^(zenity)$";
           };
           float = true;
+        }
+
+        # AI usage popup from the waybar module.
+        {
+          name = "ai-usage-popup";
+          match = {
+            class = "^(org\\.gio\\.aiusage)$";
+          };
+          float = true;
+          # border_size, not decorate = false: decorate = false also drops the blur.
+          border_size = 0;
+          no_shadow = true;
+          opacity = "1.0 1.0";
+          # Dropdown-style: centred on the click, flush on top of the 32px bottom bar.
+          move = "cursor_x-(window_w*0.5) monitor_h-window_h-33";
         }
 
         # DeltaTune now-playing overlay: undecorated, no focus steal, pinned everywhere.

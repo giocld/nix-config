@@ -1,0 +1,576 @@
+#!/usr/bin/env python3
+"""Provider usage (Claude, OpenCode Go, Mistral) for waybar + the popup panel.
+
+Subcommands:
+  bar      print waybar JSON (refreshes cache when stale)
+  refresh  force a fetch and update the cache
+  json     print the cached data as JSON (refreshes when stale)
+
+Cached at $XDG_CACHE_HOME/ai-usage/state.json.
+Claude credentials are read (never written) from ~/.claude/.credentials.json;
+Claude Code owns token refresh.
+OpenCode/Mistral keys are read via `opencode auth export` (never stored).
+"""
+
+import concurrent.futures
+import datetime
+import fcntl
+import html
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+HOME = Path.home()
+CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or (HOME / ".cache")) / "ai-usage"
+CACHE_FILE = CACHE_DIR / "state.json"
+REFRESH_LOCK = CACHE_DIR / "refresh.lock"
+CACHE_MAX_AGE = 45
+
+CLAUDE_CREDS = HOME / ".claude" / ".credentials.json"
+CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+
+
+def _find_bin(name, fallbacks=()):
+    found = shutil.which(name)
+    if found:
+        return found
+    for path in fallbacks:
+        if os.access(path, os.X_OK):
+            return path
+    return name
+
+
+USER = os.environ.get("USER") or HOME.name
+PROFILE_BIN = f"/etc/profiles/per-user/{USER}/bin"
+CURL_BIN = _find_bin("curl", (f"{PROFILE_BIN}/curl", "/run/current-system/sw/bin/curl"))
+OPENCODE_BIN = _find_bin("opencode", (f"{PROFILE_BIN}/opencode",))
+
+PROVIDERS = (
+    ("claude", "✻", "Claude"),
+    ("opencode", "", "OpenCode Go"),
+    ("mistral", "▲", "Mistral"),
+)
+
+
+class ProviderError(Exception):
+    pass
+
+
+class RateLimited(ProviderError):
+    pass
+
+
+class HTTPError(ProviderError):
+    def __init__(self, status, body):
+        self.status = status
+        self.body = body
+        super().__init__(f"HTTP {status}")
+
+
+def curl(url, headers=None, form=None, timeout=10):
+    """Run curl and return decoded JSON. Raises ProviderError/HTTPError."""
+    cmd = [CURL_BIN, "-sS", "--max-time", str(timeout), "-w", "\n%{http_code}"]
+    for key, value in (headers or {}).items():
+        cmd += ["-H", f"{key}: {value}"]
+    if form is not None:
+        for key, value in form.items():
+            cmd += ["--data-urlencode", f"{key}={value}"]
+    cmd.append(url)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 3)
+    except Exception as exc:
+        raise ProviderError(f"request failed: {exc}") from exc
+    if proc.returncode != 0:
+        msg = (proc.stderr or "").strip().splitlines()
+        raise ProviderError(msg[-1] if msg else f"curl exited {proc.returncode}")
+    body, _, status = proc.stdout.rpartition("\n")
+    try:
+        code = int(status.strip())
+    except ValueError:
+        raise ProviderError("bad response from curl")
+    if not 200 <= code < 300:
+        raise HTTPError(code, body)
+    if not body.strip():
+        return {}
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise ProviderError("invalid JSON response") from exc
+
+
+def clamp_percent(value):
+    try:
+        return max(0.0, min(100.0, float(value)))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def write_json_atomic(path, data, mode=0o600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------- Claude
+
+
+def claude_plan(oauth):
+    plan = str(oauth.get("subscriptionType") or "").strip()
+    if not plan:
+        return ""
+    aliases = {"pro": "Pro", "max": "Max", "team": "Team", "enterprise": "Enterprise"}
+    return aliases.get(plan.lower(), plan[:1].upper() + plan[1:])
+
+
+def claude_token():
+    """Read-only: Claude Code / claude-agent own token refresh; never rotate it here."""
+    creds = read_json(CLAUDE_CREDS)
+    oauth = creds.get("claudeAiOauth") if isinstance(creds, dict) else None
+    if not isinstance(oauth, dict) or not oauth.get("accessToken"):
+        raise ProviderError("Claude not logged in — run claude auth login")
+    if int(oauth.get("expiresAt") or 0) <= int(time.time() * 1000):
+        raise ProviderError("Claude token expired — use Claude once to refresh it")
+    return oauth["accessToken"], creds
+
+
+def fetch_claude():
+    token, creds = claude_token()
+    oauth = creds.get("claudeAiOauth") or {}
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "anthropic-beta": "oauth-2025-04-20",
+        "Accept": "application/json",
+        "User-Agent": "claude-cli/2.1.0 (external, cli)",
+    }
+    try:
+        data = curl(CLAUDE_USAGE_URL, headers=headers, timeout=10)
+    except HTTPError as exc:
+        if exc.status == 401:
+            raise ProviderError("Claude token rejected — use Claude once to refresh it") from exc
+        if exc.status == 429:
+            raise RateLimited("Claude usage rate-limited") from exc
+        raise ProviderError(f"Claude usage request failed (HTTP {exc.status})") from exc
+
+    windows = []
+    for key, label in (
+        ("five_hour", "Rolling (5h)"),
+        ("seven_day", "Weekly (7d)"),
+        ("seven_day_opus", "Weekly (Opus)"),
+        ("seven_day_sonnet", "Weekly (Sonnet)"),
+    ):
+        obj = data.get(key)
+        if not isinstance(obj, dict):
+            continue
+        util = obj.get("utilization")
+        if util is None:
+            continue
+        # Keep the two headline windows; add model-specific weekly only if used.
+        if key in ("seven_day_opus", "seven_day_sonnet") and float(util or 0) <= 0:
+            continue
+        windows.append(
+            {
+                "key": key,
+                "label": label,
+                "percent": clamp_percent(util),
+                "reset": obj.get("resets_at"),
+                "detail": None,
+            }
+        )
+    if not windows:
+        raise ProviderError("Claude returned no usage windows")
+    return {
+        "name": "Claude",
+        "plan": claude_plan(oauth),
+        "windows": windows,
+        "error": None,
+    }
+
+
+# ----------------------------------------------------------- OpenCode Go
+
+
+def load_opencode_keys():
+    keys = {}
+    try:
+        proc = subprocess.run(
+            [OPENCODE_BIN, "auth", "export"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            data = json.loads(proc.stdout)
+            entries = data if isinstance(data, list) else data.get("credentials", [])
+            for entry in entries:
+                if not isinstance(entry, dict) or not entry.get("active", True):
+                    continue
+                value = entry.get("value") or {}
+                if isinstance(value, dict) and value.get("type") == "key" and value.get("key"):
+                    integration = entry.get("integrationID") or entry.get("providerID")
+                    if integration:
+                        keys[integration] = value["key"]
+    except Exception:
+        pass
+    # Fallback for the old auth.json shape.
+    legacy = read_json(HOME / ".local" / "share" / "opencode" / "auth.json")
+    if isinstance(legacy, dict):
+        for provider, entry in legacy.items():
+            if provider in keys or not isinstance(entry, dict):
+                continue
+            key = entry.get("key")
+            if key:
+                keys[provider] = key
+    return keys
+
+
+def fetch_opencode(keys):
+    key = keys.get("opencode-go") or os.environ.get("OPENCODE_API_KEY") or ""
+    if not key:
+        raise ProviderError("OpenCode Go key unavailable")
+    try:
+        data = curl(
+            "https://opencode.ai/zen/go/v1/usage",
+            headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+            timeout=10,
+        )
+    except HTTPError as exc:
+        raise ProviderError(f"OpenCode Go usage request failed (HTTP {exc.status})") from exc
+    usage = data.get("usage")
+    if not isinstance(usage, dict):
+        raise ProviderError("OpenCode Go returned no usage data")
+    windows = []
+    for key, label in (
+        ("rolling", "Rolling (5h)"),
+        ("weekly", "Weekly (7d)"),
+        ("monthly", "Monthly"),
+    ):
+        obj = usage.get(key)
+        if not isinstance(obj, dict):
+            continue
+        windows.append(
+            {
+                "key": key,
+                "label": label,
+                "percent": clamp_percent(obj.get("percent")),
+                "reset": obj.get("resetsAt"),
+                "detail": None,
+            }
+        )
+    if not windows:
+        raise ProviderError("OpenCode Go returned no usage windows")
+    return {"name": "OpenCode Go", "plan": "", "windows": windows, "error": None}
+
+
+# --------------------------------------------------------------- Mistral
+
+
+def fetch_mistral(keys):
+    key = keys.get("mistral") or os.environ.get("MISTRAL_API_KEY") or ""
+    if not key:
+        raise ProviderError("Mistral key unavailable")
+    headers = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
+    try:
+        budget = curl("https://api.mistral.ai/v1/billing/budget", headers=headers, timeout=10)
+    except HTTPError as exc:
+        raise ProviderError(f"Mistral billing request failed (HTTP {exc.status})") from exc
+    plan = ""
+    try:
+        sub = curl("https://api.mistral.ai/v1/billing/subscription", headers=headers, timeout=8)
+        plan = str(sub.get("plan_name") or "")
+    except ProviderError:
+        pass
+    symbols = {"EUR": "€", "USD": "$", "GBP": "£"}
+    windows = []
+    for field, label in (
+        ("api_budget", "API (monthly)"),
+        ("vibe_budget", "Vibe (monthly)"),
+    ):
+        obj = budget.get(field)
+        if not isinstance(obj, dict):
+            continue
+        pct = clamp_percent(obj.get("usage_percentage"))
+        currency = str(obj.get("currency") or "")
+        symbol = symbols.get(currency, f"{currency} ")
+        amount = obj.get("initial_budget")
+        used = None
+        detail = None
+        monthly = obj.get("windows")
+        if isinstance(monthly, list) and monthly and isinstance(monthly[0], dict):
+            used = monthly[0].get("used", used)
+            amount = monthly[0].get("amount", amount)
+        if used is None and amount is not None:
+            used = float(amount) * pct / 100.0
+        try:
+            if amount is not None and used is not None:
+                detail = f"{symbol}{float(used):.2f} of {symbol}{float(amount):.2f}"
+        except (TypeError, ValueError):
+            detail = None
+        windows.append(
+            {
+                "key": field,
+                "label": label,
+                "percent": pct,
+                "reset": obj.get("reset_at"),
+                "detail": detail,
+            }
+        )
+    if not windows:
+        raise ProviderError("Mistral returned no budget data")
+    return {"name": "Mistral", "plan": plan, "windows": windows, "error": None}
+
+
+# ---------------------------------------------------------------- cache
+
+
+def load_cache():
+    data = read_json(CACHE_FILE)
+    if not isinstance(data, dict):
+        return {"updated": 0, "providers": {}}
+    if not isinstance(data.get("providers"), dict):
+        data["providers"] = {}
+    return data
+
+
+def short_error(exc):
+    text = str(exc).strip().replace("\n", " ")
+    if len(text) > 110:
+        text = text[:107] + "…"
+    return text
+
+
+# Anthropic's usage endpoint rate-limits hard (429 within minutes at 1/min),
+# so Claude is polled far less often than the others and backs off on 429.
+CLAUDE_MIN_INTERVAL = 300
+CLAUDE_BACKOFF = 600
+
+
+def fetch_all(previous):
+    keys = load_opencode_keys()
+    names = {"claude": "Claude", "opencode": "OpenCode Go", "mistral": "Mistral"}
+    now = time.time()
+    old_claude = (previous.get("providers") or {}).get("claude") or {}
+    claude_next = previous.get("claude_next") or 0
+    skip_claude = bool(old_claude.get("windows")) and now < claude_next
+    fetched = {}
+    if skip_claude:
+        fetched["claude"] = old_claude
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {
+            "opencode": pool.submit(fetch_opencode, keys),
+            "mistral": pool.submit(fetch_mistral, keys),
+        }
+        if not skip_claude:
+            futures["claude"] = pool.submit(fetch_claude)
+            claude_next = now + CLAUDE_MIN_INTERVAL
+        for name, future in futures.items():
+            try:
+                fetched[name] = future.result()
+            except RateLimited:
+                claude_next = now + CLAUDE_BACKOFF
+                if old_claude.get("windows"):
+                    fetched[name] = dict(old_claude, error=None)
+                else:
+                    fetched[name] = {
+                        "name": names[name],
+                        "plan": "",
+                        "windows": [],
+                        "error": "rate-limited, retrying in 10m",
+                    }
+            except Exception as exc:
+                fetched[name] = {
+                    "name": names[name],
+                    "plan": "",
+                    "windows": [],
+                    "error": short_error(exc),
+                }
+    providers = {}
+    old_providers = previous.get("providers") or {}
+    for name in ("claude", "opencode", "mistral"):
+        fresh = fetched[name]
+        if fresh.get("windows"):
+            providers[name] = fresh
+            continue
+        previous_entry = old_providers.get(name)
+        if isinstance(previous_entry, dict) and previous_entry.get("windows"):
+            stale = dict(previous_entry)
+            stale["error"] = fresh.get("error") or "refresh failed"
+            providers[name] = stale
+        else:
+            providers[name] = fresh
+    return {"updated": int(time.time()), "providers": providers, "claude_next": claude_next}
+
+
+def refresh_cache(force=False, max_age=CACHE_MAX_AGE):
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(REFRESH_LOCK, "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        cache = load_cache()
+        updated = cache.get("updated") or 0
+        if not force and updated and time.time() - updated < max_age:
+            return cache
+        cache = fetch_all(cache)
+        try:
+            write_json_atomic(CACHE_FILE, cache, 0o644)
+        except OSError:
+            pass
+        return cache
+
+
+# ------------------------------------------------------------- display
+
+
+def fmt_percent(value):
+    pct = clamp_percent(value)
+    rounded = int(math.floor(pct + 0.5))
+    return f"{rounded}%"
+
+
+def parse_time(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt
+
+
+def fmt_reset(value):
+    dt = parse_time(value)
+    if dt is None:
+        return ""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    secs = (dt - now).total_seconds()
+    if secs <= 0:
+        return "now"
+    if secs < 3600:
+        return f"{max(1, int(secs // 60))}m"
+    if secs < 86400:
+        hours = int(secs // 3600)
+        minutes = int((secs % 3600) // 60)
+        return f"{hours}h {minutes}m" if minutes else f"{hours}h"
+    return dt.astimezone().strftime("%a %H:%M")
+
+
+def fmt_age(seconds):
+    seconds = max(0, int(seconds))
+    if seconds < 10:
+        return "just now"
+    if seconds < 60:
+        return f"{seconds}s ago"
+    if seconds < 3600:
+        return f"{seconds // 60}m ago"
+    return f"{seconds // 3600}h ago"
+
+
+def progress_bar(pct, width=10):
+    filled = int(round(clamp_percent(pct) / 100.0 * width))
+    filled = max(0, min(width, filled))
+    return "█" * filled + "░" * (width - filled)
+
+
+def provider_percent(provider):
+    windows = provider.get("windows") or []
+    if not windows:
+        return None
+    return max(clamp_percent(w.get("percent")) for w in windows)
+
+
+def render_bar(cache):
+    now = time.time()
+    lines = []
+    max_pct = 0.0
+    has_data = False
+    providers = cache.get("providers") or {}
+    for key, icon, title in PROVIDERS:
+        provider = providers.get(key) or {}
+        pct = provider_percent(provider)
+        if pct is not None:
+            has_data = True
+            max_pct = max(max_pct, pct)
+        header = f"{icon} {title}"
+        if provider.get("plan"):
+            header += f" · {provider['plan']}"
+        lines.append(header)
+        windows = provider.get("windows") or []
+        if windows:
+            for window in windows:
+                label = str(window.get("label") or "")
+                wpct = clamp_percent(window.get("percent"))
+                reset = fmt_reset(window.get("reset"))
+                lines.append(
+                    f"  {label:<14} {reset:<8} {fmt_percent(wpct):>4}  "
+                    f"{progress_bar(wpct)}"
+                )
+                if window.get("detail"):
+                    lines.append(f"    {window['detail']}")
+        if provider.get("error"):
+            lines.append(f"  ! {provider['error']}")
+        lines.append("")
+    while lines and lines[-1] == "":
+        lines.pop()
+    updated = cache.get("updated") or 0
+    lines.append("")
+    lines.append(f"updated {fmt_age(now - updated) if updated else 'never'}")
+    if max_pct >= 100:
+        css_class = "critical"
+    elif max_pct >= 80:
+        css_class = "warning"
+    else:
+        css_class = "normal"
+    if not has_data:
+        css_class = "warning"
+    return {
+        # One glyph on the bar (nf-md-robot); details live in the tooltip/panel.
+        "text": "\U000f06a9",
+        "tooltip": html.escape("\n".join(lines), quote=False),
+        "class": css_class,
+    }
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "bar"
+    if cmd == "refresh":
+        refresh_cache(force=True)
+        return
+    if cmd == "json":
+        print(json.dumps(refresh_cache(force=False), ensure_ascii=False))
+        return
+    if cmd == "bar":
+        cache = refresh_cache(force=False)
+        print(json.dumps(render_bar(cache), ensure_ascii=False))
+        return
+    print("usage: ai-usage [bar|refresh|json]", file=sys.stderr)
+    raise SystemExit(2)
+
+
+if __name__ == "__main__":
+    main()
