@@ -7,13 +7,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "liquidglass-kde-widgets";
-  version = "1.3-unstable-2026-11-26";
+  version = "1.3-unstable-2026-12-10";
 
   src = fetchFromGitHub {
     owner = "jaxparrow07";
     repo = "liquidglass-kde-widgets";
-    rev = "3476bcce0918094cf086c2bf2a2215329ba1e827";
-    hash = "sha256-TWRRfcYLthgImMR1BndS26701ASXr9qdlXFvNRQ/DNk=";
+    rev = "3d8e15cefabce15b8fe9d2799e79c33e91b5a5bd";
+    hash = "sha256-J73EytKN9b8LCqXFgRRnDzxsKxC1Z8YjAwZv3pSACfw=";
   };
 
   nativeBuildInputs = [ jq ];

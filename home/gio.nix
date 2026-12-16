@@ -5,7 +5,7 @@
   fastpotify,
   magnitude,
   deltatune,
-  opencode-rune,
+  opencode-desktop,
   crypt,
   pkgs,
   inputs,
@@ -34,7 +34,7 @@
     fastpotify
     magnitude
     deltatune
-    opencode-rune
+    opencode-desktop
     crypt
     pkgs.obsidian
     pkgs.zathura

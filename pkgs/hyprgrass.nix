@@ -1,13 +1,13 @@
 {lib, fetchFromGitHub, gcc14Stdenv, meson, ninja, pkg-config, cmake, doctest, hyprland, wf-touch}: gcc14Stdenv.mkDerivation rec {
   pname = "hyprgrass";
-  version = "0.8.2-unstable-2026-10-29";
+  version = "0.8.2-unstable-2026-12-15";
 
   # main, for the Hyprland 0.57 API.
   src = fetchFromGitHub {
     owner = "horriblename";
     repo = "hyprgrass";
-    rev = "b3d766cf626b5d9794e6076e78d38d0f4b3f5e89";
-    hash = "sha256-3fKjMzyVIZuV5jB1XPjSGyHE/0LD2jEe56JPbolT9F0=";
+    rev = "e405630d86be3bc9889f79a61f00411bb1070f6e";
+    hash = "sha256-3saBa8Tl+vt8AzRh4gfLDgF7qguldoL88OL9SFC8CJk=";
   };
 
   # cmake only finds doctest, which meson requires even with tests off.

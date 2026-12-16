@@ -554,6 +554,12 @@ in
         misc = {
           disable_hyprland_logo = true;
           disable_splash_rendering = true;
+
+          # Home Manager swaps hyprland.lua and plugin store paths on switch.
+          # Letting a running Hyprland hot-reload those can load plugins built
+          # against newer hyprutils/hyprgraphics into the old process and crash;
+          # restart the session instead (manual `hyprctl reload` still works).
+          disable_autoreload = true;
         };
 
         xwayland = {

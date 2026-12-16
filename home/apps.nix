@@ -49,9 +49,11 @@ in
     nixcord = {
       enable = true;
 
-      discord = {
-        enable = false;
-      };
+      discord.electron.enable = false;
+
+      # Stylix's nixcord target still reads the legacy flag until upstream
+      # migrates to the new nixcord layout.
+      discord.equicord.enable = false;
 
       vesktop = {
         enable = true;

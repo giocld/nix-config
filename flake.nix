@@ -28,7 +28,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    hy3.url = "github:outfoxxed/hy3?ref=hl0.47.0";
+    hy3.url = "github:outfoxxed/hy3?ref=hl0.57.0";
 
     # v0.7.0+ has git deps in Cargo.lock, so use upstream's flake package.
     # To upgrade: bump the tag, run `nix flake lock --update-input fastpotify`.
@@ -110,7 +110,7 @@
 
         deltatune = pkgs.callPackage ./pkgs/deltatune.nix { };
 
-        opencode-rune = pkgs.callPackage ./pkgs/opencode-rune.nix { };
+        opencode-desktop = pkgs.callPackage ./pkgs/opencode-desktop.nix { };
 
         crypt = pkgs.callPackage ./pkgs/crypt.nix { craneLib = inputs.crane.mkLib pkgs; };
 
@@ -173,13 +173,13 @@
           # nixpkgs' snapshot emits `hyprctl keyword`, which Hyprland 0.56
           # rejects; upstream master already uses the new Lua calls.
           iio-hyprland = prev.iio-hyprland.overrideAttrs (old: {
-            version = "0-unstable-2026-09-07";
+            version = "0-unstable-2026-11-24";
 
             src = final.fetchFromGitHub {
               owner = "JeanSchoeller";
               repo = "iio-hyprland";
-              rev = "8f562190a057c0b2b18dc703041da1a4a447a2a6";
-              hash = "sha256-RrknSGqeQH5vGnOnhoj13/tQ1AD07oz+xGMcvAnPkvc=";
+              rev = "460a7b5aaa6db536e23bd2d8aa1dbae3b9f80566";
+              hash = "sha256-amV9FmlfdD4xHMekbt5AaE/FPkG0LNrdb+dzg6tUwSM=";
             };
           });
 
@@ -187,17 +187,6 @@
           # runtimeDependencies, so startup fails with "cannot open shared object".
           localsend = prev.localsend.overrideAttrs (old: {
             runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [ final.zlib ];
-          });
-
-          swaylock = prev.swaylock.overrideAttrs (old: {
-            version = "1.8.6";
-
-            src = final.fetchFromGitHub {
-              owner = "swaywm";
-              repo = "swaylock";
-              rev = "v1.8.6";
-              hash = "sha256-AkH3i9egklFm8z+0M46jFx9VubGWsRGwN1eLkrwkgfs=";
-            };
           });
 
           # Override with upstream's jar. To upgrade: bump version + URL,
@@ -230,24 +219,30 @@
       ];
     in
     {
-      # Exposed so `nix-update --flake opencode-rune` can rewrite pkgs/opencode-rune.nix.
       packages.${system} = {
-        opencode-rune = extraSpecialArgs.opencode-rune;
+        opencode-desktop = extraSpecialArgs.opencode-desktop;
         liquidglass-widgets = extraSpecialArgs.liquidglass-widgets;
       };
 
-      # Latest GitHub release into pkgs/opencode-rune.nix, then builds it.
-      # Run from the repo root: `nix run .#update-opencode-rune`.
-      apps.${system}.update-opencode-rune = {
+      # Latest opencode dev-channel .deb into pkgs/opencode-desktop.nix, then builds it.
+      # Run from the repo root: `nix run .#update-opencode-desktop`.
+      apps.${system}.update-opencode-desktop = {
         type = "app";
         program = toString (
-          pkgs.writeShellScript "update-opencode-rune" ''
+          pkgs.writeShellScript "update-opencode-desktop" ''
+            set -euo pipefail
             if [ ! -e flake.nix ]; then
               echo "error: run this from the nix-config repo root" >&2
               exit 1
             fi
-            exec ${pkgs.nix-update}/bin/nix-update opencode-rune \
-              --flake --version=unstable --use-github-releases --build "$@"
+            version=$(${pkgs.curl}/bin/curl -fsSL https://opencode.ai/update/api/dev/desktop/opencode/ | ${pkgs.jq}/bin/jq -r .version)
+            url="https://opencode.ai/files/bin/$version/opencode-desktop-linux-amd64.deb"
+            hash=$(${pkgs.nix}/bin/nix store prefetch-file --json --hash-type sha256 "$url" | ${pkgs.jq}/bin/jq -r .hash)
+            ${pkgs.gnused}/bin/sed -i \
+              -e "s|version = \"[^\"]*\";|version = \"$version\";|" \
+              -e "s|hash = \"sha256-[^\"]*\";|hash = \"$hash\";|" \
+              pkgs/opencode-desktop.nix
+            exec ${pkgs.nix}/bin/nix build .#packages.x86_64-linux.opencode-desktop --no-link "$@"
           ''
         );
       };

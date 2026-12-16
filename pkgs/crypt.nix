@@ -30,7 +30,7 @@
 }:
 
 let
-  rev = "16643975afb67537a38a413829c92cdc1ccc5e37";
+  rev = "53897ebafe0a7e37fff9a5a34935b21b70464193";
   # Loaded with dlopen by winit/wgpu at runtime.
   runtimeLibs = [
     vulkan-loader
@@ -50,12 +50,12 @@ let
     owner = "anomalyco";
     repo = "crypt";
     inherit rev;
-    hash = "sha256-Mn5SYgjlUk27+aKVIO0OHc9iIejcyzD3zUUkcXUrbQk=";
+    hash = "sha256-OL93Rcjsqe2R+OL4jU+G0RwsSslpja5bTCfqGqs1lXc=";
   };
 
   common = {
     pname = "crypt";
-    version = "0.1.0-unstable-2026-12-11";
+    version = "0.1.0-unstable-2026-12-15";
     inherit src;
 
     # The rune git dependency ships vendored crates with Cargo.toml.orig
