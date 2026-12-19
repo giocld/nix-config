@@ -1,79 +1,57 @@
 #!/usr/bin/env bash
+# Waybar cat: runs faster with CPU load, falls asleep when idle. Pure bash
+# builtins, so the loop forks no processes (each fork is a CPU wakeup).
 set -euo pipefail
 
-CPU_USAGE=0.0
-SLEEP_AFTER=4
+AWAKE_FRAMES=(A B C D E)
+SLEEP_FRAMES=(G H I J K L M N)
+SLEEP_AFTER=4 # idle cycles before the cat falls asleep
 
-AWAKE_FRAMES=($(eval echo {A..E}))
-SLEEP_FRAMES=($(eval echo {G..N}))
-
-COUNT=0
+# `read -t` on a pipe that never delivers data is a sleep without forking.
+exec {sleep_fd}<> <(:)
+nap() { read -rt "$1" -u "$sleep_fd" || true; }
 
 read_cpu() {
-  awk '/^cpu /{
-    user=$2
-    nice=$3
-    sys=$4
-    idle=$5
-
-    active = user + nice + sys
-    total = active + idle
-
-    printf "%d %d\n", active, total
-    exit
-  }' /proc/stat
+  local _ user nice sys idle
+  read -r _ user nice sys idle _ </proc/stat
+  active=$((user + nice + sys))
+  total=$((active + idle))
 }
 
-read prev_active prev_total < <(read_cpu)
+read_cpu
+prev_active=$active prev_total=$total
+count=0
 
 while true; do
-
-  read active total < <(read_cpu)
-
+  read_cpu
   delta_active=$((active - prev_active))
   delta_total=$((total - prev_total))
+  prev_active=$active prev_total=$total
 
-  if [ "$delta_total" -le 0 ] || [ "$delta_active" -lt 0 ]; then
-    utilization="0.0000"
+  # Utilization in per-mille.
+  util=0
+  if ((delta_total > 0 && delta_active >= 0)); then
+    util=$((delta_active * 1000 / delta_total))
+  fi
+
+  # Frame time: 0.22s idle down to 0.12s at full load.
+  ms=$((220 - util / 10))
+  printf -v speed '0.%03d' "$ms"
+
+  if ((util < 20)); then
+    count=$((count + 1))
   else
-    utilization=$(awk -v a="$delta_active" -v t="$delta_total" 'BEGIN {
-      printf "%.4f", (a / t)
-    }')
+    count=0
   fi
 
-  CPU_USAGE=$utilization
-
-  SPEED=$(awk -v u="$CPU_USAGE" 'BEGIN {
-    printf "%.2f", 0.22 - (u * 0.10)
-  }')
-
-  if (($(echo "$SPEED < 0.05" | bc -l))); then
-    SPEED=0.05
-  fi
-
-  if (($(echo "$CPU_USAGE < 0.02" | bc -l))); then
-    COUNT=$((COUNT + 1))
+  if ((count >= SLEEP_AFTER)); then
+    frames=("${SLEEP_FRAMES[@]}")
   else
-    COUNT=0
+    frames=("${AWAKE_FRAMES[@]}")
   fi
 
-  if [ $COUNT -ge $SLEEP_AFTER ]; then
-
-    for s in "${SLEEP_FRAMES[@]}"; do
-      echo "$s"
-      sleep "$SPEED"
-    done
-
-  else
-
-    for i in "${AWAKE_FRAMES[@]}"; do
-      echo "$i"
-      sleep "$SPEED"
-    done
-
-  fi
-
-  prev_active=$active
-  prev_total=$total
-
+  for frame in "${frames[@]}"; do
+    echo "$frame"
+    nap "$speed"
+  done
 done
