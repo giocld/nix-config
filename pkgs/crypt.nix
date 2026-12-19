@@ -1,9 +1,5 @@
-# Crypt (anomalyco/crypt): local-first mail client built from source as the
-# release build, with the same profile and keyring entries as the dev build.
-#
-# Built with crane in two layers: `deps` holds every crates.io/git dependency
-# and only rebuilds when Cargo.lock or the toolchain changes, so patches and
-# packaging changes just recompile Crypt's own crates.
+# Crypt (anomalyco/crypt), built with crane in two layers: `deps` holds every
+# dependency and only rebuilds when Cargo.lock or the toolchain changes.
 #
 # Update: bump `rev`, set `hash` to lib.fakeHash, build, paste the hash.
 {
@@ -62,11 +58,13 @@ let
     # files, which `cargo package` refuses during vendoring.
     cargoVendorDir = craneLib.vendorCargoDeps {
       inherit src;
-      overrideVendorGitCheckout = _: drv: drv.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          find . -name Cargo.toml.orig -delete
-        '';
-      });
+      overrideVendorGitCheckout =
+        _: drv:
+        drv.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            find . -name Cargo.toml.orig -delete
+          '';
+        });
     };
 
     strictDeps = true;
@@ -84,16 +82,19 @@ let
   # vendor/blitz-dom is a patched dependency, not Crypt's own code: keep it
   # real in the stubbed source, or everything built on it fails. Skip
   # `cargo check`; only the build's artifacts are reused.
-  deps = craneLib.buildDepsOnly (common // {
-    dummySrc = craneLib.mkDummySrc {
-      inherit src;
-      extraDummyScript = ''
-        rm -rf $out/vendor
-        cp -r --no-preserve=mode ${src}/vendor $out/vendor
-      '';
-    };
-    cargoCheckCommand = "true";
-  });
+  deps = craneLib.buildDepsOnly (
+    common
+    // {
+      dummySrc = craneLib.mkDummySrc {
+        inherit src;
+        extraDummyScript = ''
+          rm -rf $out/vendor
+          cp -r --no-preserve=mode ${src}/vendor $out/vendor
+        '';
+      };
+      cargoCheckCommand = "true";
+    }
+  );
 in
 craneLib.buildPackage (
   common
@@ -119,8 +120,14 @@ craneLib.buildPackage (
         comment = "Local-first mail client";
         exec = "inbox %u";
         icon = "ly.anoma.inbox";
-        categories = [ "Network" "Email" ];
-        mimeTypes = [ "x-scheme-handler/mailto" "x-scheme-handler/inbox" ];
+        categories = [
+          "Network"
+          "Email"
+        ];
+        mimeTypes = [
+          "x-scheme-handler/mailto"
+          "x-scheme-handler/inbox"
+        ];
         startupWMClass = "ly.anoma.inbox";
       })
     ];

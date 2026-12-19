@@ -1,11 +1,15 @@
-{ lib, stdenv, fetchurl }:
+{
+  lib,
+  stdenv,
+  fetchurl,
+}:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "pywalfox-extension";
   version = "2.1.1";
 
   src = fetchurl {
-    url = "https://addons.mozilla.org/firefox/downloads/file/4834767/pywalfox-2.1.1.xpi";
+    url = "https://addons.mozilla.org/firefox/downloads/file/4834767/pywalfox-${finalAttrs.version}.xpi";
     hash = "sha256-t6eobR1JqDCXWM4dOEkpdavgemHjeI4tkTxwpNB3WLQ=";
   };
 
@@ -19,12 +23,10 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  addonId = "pywalfox@frewacom.org";
-
-  meta = with lib; {
+  meta = {
     description = "Pywalfox browser extension (LibreWolf/Firefox)";
     homepage = "https://github.com/Frewacom/pywalfox";
-    license = licenses.mpl20;
-    platforms = platforms.linux;
+    license = lib.licenses.mpl20;
+    platforms = lib.platforms.linux;
   };
-}
+})

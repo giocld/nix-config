@@ -1,4 +1,16 @@
-{lib, fetchFromGitHub, gcc14Stdenv, meson, ninja, pkg-config, hyprland, pixman, libdrm, libinput}: gcc14Stdenv.mkDerivation rec {
+{
+  lib,
+  fetchFromGitHub,
+  gcc14Stdenv,
+  meson,
+  ninja,
+  pkg-config,
+  hyprland,
+  pixman,
+  libdrm,
+}:
+
+gcc14Stdenv.mkDerivation {
   pname = "Hyprspace";
   version = "0.1+date=2026-10-30";
 
@@ -28,7 +40,8 @@
     hyprland.dev
     pixman
     libdrm
-  ] ++ hyprland.buildInputs;
+  ]
+  ++ hyprland.buildInputs;
 
   installFlags = [
     "PREFIX=$(out)"
@@ -38,10 +51,10 @@
     [ -f $out/lib/Hyprspace.so ] && mv $out/lib/Hyprspace.so $out/lib/libHyprspace.so || true
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Workspace overview plugin for Hyprland";
     homepage = "https://github.com/KZDKM/Hyprspace";
-    license = licenses.gpl2Only;
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Only;
+    platforms = lib.platforms.linux;
   };
 }

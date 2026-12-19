@@ -1,11 +1,30 @@
-{lib, stdenv, fetchurl, makeWrapper, autoPatchelfHook, libsForQt5, cairo, pango, at-spi2-core, cups, libgbm, libGL, nss, nspr, alsa-lib, libXdamage, libXrandr}:
-stdenv.mkDerivation rec {
+{
+  lib,
+  stdenv,
+  fetchurl,
+  makeWrapper,
+  autoPatchelfHook,
+  libsForQt5,
+  cairo,
+  pango,
+  at-spi2-core,
+  cups,
+  libgbm,
+  libGL,
+  nss,
+  nspr,
+  alsa-lib,
+  libXdamage,
+  libXrandr,
+}:
+
+stdenv.mkDerivation (finalAttrs: {
   pname = "helium";
   version = "0.23.1.1";
 
   src = fetchurl {
-    url = "https://github.com/imputnet/helium-linux/releases/download/${version}/helium-${version}-x86_64_linux.tar.xz";
-    sha256 = "sha256-LCA5bPq+nVVFA/bHVLfWRuAV2fJgeAsJVl79h2xsV50=";
+    url = "https://github.com/imputnet/helium-linux/releases/download/${finalAttrs.version}/helium-${finalAttrs.version}-x86_64_linux.tar.xz";
+    hash = "sha256-LCA5bPq+nVVFA/bHVLfWRuAV2fJgeAsJVl79h2xsV50=";
   };
 
   nativeBuildInputs = [
@@ -26,7 +45,8 @@ stdenv.mkDerivation rec {
     alsa-lib
     libXdamage
     libXrandr
-  ] ++ (with libsForQt5; [
+  ]
+  ++ (with libsForQt5; [
     qtbase
     qtwayland
     qtdeclarative
@@ -51,22 +71,32 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  postFixup = let
-    qtbase' = libsForQt5.qtbase;
-    plugins = lib.makeSearchPath qtbase'.qtPluginPrefix (with libsForQt5; [
-      qtbase
-      qtwayland.bin
-    ]);
-  in ''
-    makeWrapper $out/lib/helium/helium-wrapper $out/bin/helium \
-      --prefix QT_PLUGIN_PATH : ${plugins} \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ stdenv.cc.cc.lib libGL ]}
-  '';
+  postFixup =
+    let
+      qtbase' = libsForQt5.qtbase;
+      plugins = lib.makeSearchPath qtbase'.qtPluginPrefix (
+        with libsForQt5;
+        [
+          qtbase
+          qtwayland.bin
+        ]
+      );
+    in
+    ''
+      makeWrapper $out/lib/helium/helium-wrapper $out/bin/helium \
+        --prefix QT_PLUGIN_PATH : ${plugins} \
+        --prefix LD_LIBRARY_PATH : ${
+          lib.makeLibraryPath [
+            stdenv.cc.cc.lib
+            libGL
+          ]
+        }
+    '';
 
-  meta = with lib; {
+  meta = {
     description = "Private, fast, and honest web browser";
     homepage = "https://github.com/imputnet/helium";
-    license = licenses.gpl3Plus;
-    platforms = platforms.linux;
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.linux;
   };
-}
+})

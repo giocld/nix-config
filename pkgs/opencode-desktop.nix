@@ -27,9 +27,8 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "opencode-desktop";
   version = "0.0.0-dev-1470";
 
-  # Official dev-channel build of OpenCode Desktop (the Rune client, now part of
-  # anomalyco/opencode's dev branch). Version and URL are published at
-  # https://opencode.ai/update/api/dev/desktop/opencode/ and can be updated with
+  # Official dev-channel build of the Rune client; version and URL are published
+  # at https://opencode.ai/update/api/dev/desktop/opencode/. Update with
   # `nix run .#update-opencode-desktop`.
   src = fetchurl {
     url = "https://opencode.ai/files/bin/${finalAttrs.version}/opencode-desktop-linux-amd64.deb";
@@ -38,7 +37,11 @@ stdenv.mkDerivation (finalAttrs: {
 
   # Upstream ships a Debian package; unpack it with dpkg instead of an FHS
   # environment.
-  nativeBuildInputs = [ dpkg autoPatchelfHook patchelf ];
+  nativeBuildInputs = [
+    dpkg
+    autoPatchelfHook
+    patchelf
+  ];
 
   buildInputs = [ stdenv.cc.cc.lib ];
 

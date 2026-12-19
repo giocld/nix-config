@@ -1,4 +1,15 @@
-{ lib, stdenv, dotnetCorePackages, SDL2, openal, libGL, libx11, libxext, libxfixes, libxrandr }:
+{
+  lib,
+  stdenv,
+  dotnetCorePackages,
+  SDL2,
+  openal,
+  libGL,
+  libx11,
+  libxext,
+  libxfixes,
+  libxrandr,
+}:
 # DeltaTune.dll is patched locally (rebuilt from the decompiled v1.2.2
 # sources): the overlay reports only the shown display's width, so it hugs the
 # text and the right edge stays fixed.
@@ -58,10 +69,10 @@ stdenv.mkDerivation {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     description = "DELTARUNE-style now-playing overlay (one instance per monitor)";
     homepage = "https://github.com/Toastworth/DeltaTune";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
     mainProgram = "deltatune";
   };

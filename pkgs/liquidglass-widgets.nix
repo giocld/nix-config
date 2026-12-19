@@ -5,7 +5,7 @@
   jq,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation {
   pname = "liquidglass-kde-widgets";
   version = "1.3-unstable-2026-12-10";
 
@@ -60,4 +60,4 @@ stdenv.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Only;
     platforms = lib.platforms.linux;
   };
-})
+}

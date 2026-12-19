@@ -1,6 +1,10 @@
-{ lib, stdenv, fetchFromGitHub }:
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+}:
 
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation {
   pname = "sumac-icons";
   version = "0-unstable-2024-04-03";
 
@@ -16,7 +20,6 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    # Sumac's glassy Plasma desktop styles, used for the panels/popups.
     mkdir -p "$out/share/plasma/desktoptheme"
     cp -a plasma-styles/sumac-day-plasma "$out/share/plasma/desktoptheme/"
     cp -a plasma-styles/sumac-night-plasma "$out/share/plasma/desktoptheme/"
@@ -45,4 +48,4 @@ stdenv.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3Plus;
     platforms = lib.platforms.linux;
   };
-})
+}

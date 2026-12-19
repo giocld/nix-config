@@ -1,4 +1,8 @@
-{ lib, python3Packages, fetchFromGitHub }:
+{
+  lib,
+  python3Packages,
+  fetchFromGitHub,
+}:
 
 python3Packages.buildPythonApplication rec {
   pname = "pywalfox";
@@ -16,12 +20,12 @@ python3Packages.buildPythonApplication rec {
   doCheck = false;
   pythonImportsCheck = [ "pywalfox" ];
 
-  meta = with lib; {
+  meta = {
     description = "Native messaging host for the Pywalfox browser extension";
     homepage = "https://github.com/Frewacom/pywalfox-native";
-    license = licenses.mpl20;
+    license = lib.licenses.mpl20;
     maintainers = [ ];
     mainProgram = "pywalfox";
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
 }

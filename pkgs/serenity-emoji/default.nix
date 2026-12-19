@@ -1,5 +1,10 @@
-{lib, stdenv, ...}: stdenv.mkDerivation {
-  name = "serenity-emoji";
+{
+  lib,
+  stdenv,
+}:
+
+stdenv.mkDerivation {
+  pname = "serenity-emoji";
   version = "0.1";
 
   src = ./serenity-emoji.ttf;
@@ -14,9 +19,9 @@
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     description = "serenityos emoji font";
-    license = licenses.ofl;
-    platforms = platforms.all;
+    license = lib.licenses.ofl;
+    platforms = lib.platforms.all;
   };
 }

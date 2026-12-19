@@ -1,4 +1,17 @@
-{lib, fetchFromGitHub, gcc14Stdenv, meson, ninja, pkg-config, cmake, doctest, hyprland, wf-touch}: gcc14Stdenv.mkDerivation rec {
+{
+  lib,
+  fetchFromGitHub,
+  gcc14Stdenv,
+  meson,
+  ninja,
+  pkg-config,
+  cmake,
+  doctest,
+  hyprland,
+  wf-touch,
+}:
+
+gcc14Stdenv.mkDerivation {
   pname = "hyprgrass";
   version = "0.8.2-unstable-2026-12-15";
 
@@ -25,7 +38,8 @@
   buildInputs = [
     hyprland.dev
     wf-touch
-  ] ++ hyprland.buildInputs;
+  ]
+  ++ hyprland.buildInputs;
 
   installFlags = [
     "PREFIX=$(out)"
@@ -36,10 +50,10 @@
     [ -f $out/lib/hyprgrass.so ] && mv $out/lib/hyprgrass.so $out/lib/libhyprgrass.so || true
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Touchscreen gesture plugin for Hyprland";
     homepage = "https://github.com/horriblename/hyprgrass";
-    license = licenses.bsd3;
-    platforms = platforms.linux;
+    license = lib.licenses.bsd3;
+    platforms = lib.platforms.linux;
   };
 }

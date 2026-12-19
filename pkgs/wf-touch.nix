@@ -1,4 +1,15 @@
-{lib, stdenv, fetchFromGitHub, pkg-config, meson, cmake, ninja, glm}: stdenv.mkDerivation {
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  pkg-config,
+  meson,
+  cmake,
+  ninja,
+  glm,
+}:
+
+stdenv.mkDerivation {
   pname = "wf-touch";
   version = "0-unstable-2025-06-10";
 
@@ -14,19 +25,27 @@
   # Generate wf-touch.pc so hyprgrass's meson can dependency() it.
   patches = [ ./wf-touch.patch ];
 
-  nativeBuildInputs = [meson pkg-config cmake ninja];
-  propagatedBuildInputs = [glm];
+  nativeBuildInputs = [
+    meson
+    pkg-config
+    cmake
+    ninja
+  ];
+  propagatedBuildInputs = [ glm ];
 
   mesonBuildType = "release";
 
   mesonFlags = [ "-Dtests=disabled" ];
 
-  outputs = ["out" "dev"];
+  outputs = [
+    "out"
+    "dev"
+  ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/WayfireWM/wf-touch";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     description = "Touchscreen gesture library";
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
 }

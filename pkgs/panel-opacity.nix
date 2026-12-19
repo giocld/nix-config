@@ -7,11 +7,11 @@ stdenv.mkDerivation {
   dontUnpack = true;
 
   installPhase = ''
-        runHook preInstall
+    runHook preInstall
 
-        mkdir -p "$out/share/kwin/scripts/panelopacity/contents/code"
+    mkdir -p "$out/share/kwin/scripts/panelopacity/contents/code"
 
-        cat > "$out/share/kwin/scripts/panelopacity/metadata.json" <<'EOF'
+    cat > "$out/share/kwin/scripts/panelopacity/metadata.json" <<'EOF'
     {
       "KPlugin": {
         "Id": "panelopacity",
@@ -26,7 +26,7 @@ stdenv.mkDerivation {
     }
     EOF
 
-        cat > "$out/share/kwin/scripts/panelopacity/contents/code/main.js" <<'EOF'
+    cat > "$out/share/kwin/scripts/panelopacity/contents/code/main.js" <<'EOF'
     function apply(w) {
         if (w && w.resourceClass === "plasmashell" && w.windowType === 2) {
             w.opacity = 0.72;
@@ -37,7 +37,7 @@ stdenv.mkDerivation {
     workspace.windowAdded.connect(apply);
     EOF
 
-        runHook postInstall
+    runHook postInstall
   '';
 
   meta = {
