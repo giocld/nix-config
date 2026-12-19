@@ -4,9 +4,6 @@
 {
   lib,
   pkgs,
-  liquidglass-widgets,
-  panel-opacity,
-  sumac-icons,
   ...
 }:
 

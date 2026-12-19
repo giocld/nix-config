@@ -3,13 +3,10 @@
 let
   colors = config.lib.stylix.colors.withHashtag;
 
-  pywalfox-native = pkgs.callPackage ../pkgs/pywalfox-native.nix { };
-  pywalfox-extension = pkgs.callPackage ../pkgs/pywalfox-extension.nix { };
-
   pywalfox-manifest = builtins.toJSON {
     name = "pywalfox";
     description = "Pywalfox native messaging host";
-    path = "${pywalfox-native}/bin/pywalfox";
+    path = "${pkgs.pywalfox-native}/bin/pywalfox";
     type = "stdio";
     allowed_extensions = [ "pywalfox@frewacom.org" ];
   };
@@ -162,7 +159,7 @@ in
   # Install into the existing profile dir so HM never replaces it (uBlock
   # lives there).
   home.file.".librewolf/default/extensions/pywalfox@frewacom.org.xpi" = {
-    source = "${pywalfox-extension}/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/pywalfox@frewacom.org.xpi";
+    source = "${pkgs.pywalfox-extension}/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/pywalfox@frewacom.org.xpi";
     force = true;
   };
 

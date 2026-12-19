@@ -1,4 +1,4 @@
-{ deltatune, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   # The overlay belongs to the Hyprland session; under KDE exit 0 so
@@ -10,7 +10,7 @@ let
     fi
 
     export XDG_CURRENT_DESKTOP=Hyprland
-    exec ${deltatune}/bin/deltatune
+    exec ${pkgs.deltatune}/bin/deltatune
   '';
 in
 {

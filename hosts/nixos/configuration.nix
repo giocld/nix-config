@@ -1,4 +1,4 @@
-{ username, terminal, assets, inputs, serenity-emoji, openmono, lib, pkgs, ... }:
+{ username, assets, lib, pkgs, ... }:
 
 {
   imports = [
@@ -184,8 +184,6 @@
         wayland
       ];
     };
-
-    fuse.userAllowOther = true;
 
     nh = {
       enable = true;
@@ -409,22 +407,22 @@
     fonts = {
       emoji = {
         name = "SerenityOS Emoji";
-        package = serenity-emoji;
+        package = pkgs.serenity-emoji;
       };
 
       serif = {
         name = "OpenMono Nerd";
-        package = openmono;
+        package = pkgs.openmono;
       };
 
       sansSerif = {
         name = "OpenMono Nerd";
-        package = openmono;
+        package = pkgs.openmono;
       };
 
       monospace = {
         name = "OpenMono Nerd";
-        package = openmono;
+        package = pkgs.openmono;
       };
     };
   };
@@ -435,8 +433,6 @@
   stylix.targets.chromium.enable = false;
 
   home-manager.users.${username} = {
-    home.persistence = lib.mkForce {};
-
     stylix.targets.gnome-text-editor.enable = false;
 
     stylix.icons = {
@@ -489,8 +485,6 @@
   };
 
   environment.sessionVariables.GDK_SCALE = lib.mkForce "1";
-
-  environment.persistence = lib.mkForce {};
 
   environment.pathsToLink = [
     "/share/soundfonts"

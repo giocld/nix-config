@@ -1,4 +1,4 @@
-{ lib, pkgs, pi, ... }:
+{ lib, pkgs, ... }:
 
 let
   flattenAttrs = path: set: builtins.foldl' (acc: name:

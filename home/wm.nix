@@ -4,7 +4,7 @@
   username,
   terminal,
   pkgs,
-  crypt,
+  inputs,
   ...
 }:
 
@@ -236,7 +236,7 @@ in
         ConditionPathIsDirectory = [ "%t/hypr" ];
       };
       Service = {
-        ExecStart = "${crypt}/bin/inbox";
+        ExecStart = "${pkgs.crypt}/bin/inbox";
         # Wait for the window to map, then close it by class.
         ExecStartPost = "${pkgs.writeShellScript "crypt-hide" ''
           for _ in $(seq 1 60); do
@@ -269,7 +269,7 @@ in
       enable = true;
 
       config = {
-        plugins = with pkgs.inputs.anyrun; [
+        plugins = with inputs.anyrun.packages.${pkgs.stdenv.hostPlatform.system}; [
           applications
           translate
           rink

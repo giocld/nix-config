@@ -1,12 +1,5 @@
 {
   username,
-  terminal,
-  helium,
-  fastpotify,
-  magnitude,
-  deltatune,
-  opencode-desktop,
-  crypt,
   pkgs,
   inputs,
   ...
@@ -29,15 +22,15 @@
   home.homeDirectory = "/home/${username}";
   home.stateVersion = "24.11";
 
-  home.packages = [
+  home.packages = with pkgs; [
     helium
     fastpotify
     magnitude
     deltatune
     opencode-desktop
     crypt
-    pkgs.obsidian
-    pkgs.zathura
+    obsidian
+    zathura
   ];
 
   programs = {
@@ -69,25 +62,4 @@
   systemd.user.startServices = false;
 
   services.gnome-keyring.enable = true;
-
-  home.persistence."/pers/home/${username}" = {
-    allowOther = true;
-
-    directories = [
-      # "document"
-      "download"
-      "project"
-
-      ".config/xfce4/xfconf"
-      ".config/Proton"
-      ".config/vesktop"
-
-      # magnitude: CLI releases, inference backends, downloaded models
-      ".magnitude"
-    ];
-
-    files = [
-      ".local/share/zoxide/db.zo"
-    ];
-  };
 }
