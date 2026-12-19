@@ -13,6 +13,10 @@ in
   ];
 
   boot = {
+    # Krackan Point (Ryzen AI 300) amdgpu and s2idle fixes land in mainline
+    # first; the LTS default lags.
+    kernelPackages = pkgs.linuxPackages_latest;
+
     loader = {
       efi.canTouchEfiVariables = true;
       systemd-boot = {
@@ -249,7 +253,15 @@ in
         };
         cpu = {
           governor = ifGovernor "powersave";
-          energy-performance-preference = ifEpp "balance_performance";
+          # Balanced leans to efficiency on battery.
+          energy-performance-preference = {
+            "if".all = [
+              "?discharging"
+              { is-energy-performance-preference-available = "balance_power"; }
+            ];
+            "then" = "balance_power";
+            "else" = "balance_performance";
+          };
           turbo = turbo true;
         };
         power.platform-profile = "$power-profile-preference";

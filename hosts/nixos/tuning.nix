@@ -48,7 +48,16 @@
   services.scx-loader = {
     enable = true;
     schedsPackages = [ pkgs.scx.rustscheds ];
-    config.default_sched = "scx_lavd";
+    config = {
+      default_sched = "scx_lavd";
+      default_mode = "Auto";
+      # Follow the active power profile (Watt) instead of guessing from load.
+      scheds.scx_lavd.auto_mode = [
+        "--autopower"
+        "--pinned-slice-us"
+        "500"
+      ];
+    };
   };
 
   # CachyOS' ananicy ruleset sets per-process nice/ionice/sched policy at exec.
