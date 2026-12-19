@@ -1,24 +1,22 @@
 {
   lib,
   rustPlatform,
-  stdenv,
+  fetchFromGitHub,
 }:
+let
+  src = fetchFromGitHub {
+    owner = "giocld";
+    repo = "deltatune";
+    rev = "6e07acc01ed92e6ea84d75390efd0d2b472068e6";
+    hash = "sha256-eaYtVylAR6ikUY6BKxBP3G/UzxhRkF4yFKPBpe20QpQ=";
+  };
+in
 rustPlatform.buildRustPackage {
   pname = "deltatune";
   version = "2.0.0";
+  inherit src;
 
-  src = lib.fileset.toSource {
-    root = ./deltatune;
-    fileset = lib.fileset.unions [
-      ./deltatune/Cargo.toml
-      ./deltatune/Cargo.lock
-      ./deltatune/src
-      ./deltatune/Content
-      ./deltatune/Settings.json
-    ];
-  };
-
-  cargoLock.lockFile = ./deltatune/Cargo.lock;
+  cargoLock.lockFile = "${src}/Cargo.lock";
 
   postInstall = ''
     install -Dm644 Settings.json $out/share/deltatune/Settings.json
@@ -40,7 +38,7 @@ rustPlatform.buildRustPackage {
 
   meta = {
     description = "Event-driven DELTARUNE-style now-playing overlay for Hyprland/wlr-layer-shell";
-    homepage = "https://github.com/Toastworth/DeltaTune";
+    homepage = "https://github.com/giocld/deltatune";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
     mainProgram = "deltatune";
