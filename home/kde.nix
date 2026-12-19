@@ -103,9 +103,9 @@ in
   # Installed under ~/.local/share/color-schemes; plasma-manager selects it.
   xdg.dataFile."color-schemes/${schemeSlug}.colors".text = colorscheme;
 
-  # Papirus has no Icon=kitty, hence a launcher-only override with
-  # utilities-terminal; Kitty's own config stays untouched.
-  xdg.dataFile."applications/kitty-terminal.desktop".text = ''
+  # These reuse the packaged entries' file names so they replace them instead
+  # of showing up twice. Papirus has no Icon=kitty.
+  xdg.dataFile."applications/kitty.desktop".text = ''
     [Desktop Entry]
     Type=Application
     Name=Kitty
@@ -116,21 +116,8 @@ in
     StartupWMClass=kitty
   '';
 
-  # Override the stale user-local Spotify entry; pin the Nix package.
-  xdg.dataFile."applications/spotify-gio.desktop".text = ''
-    [Desktop Entry]
-    Type=Application
-    Name=Spotify
-    Exec=spotify %U
-    Icon=spotify-client
-    Terminal=false
-    Categories=AudioVideo;Audio;Player;
-    StartupWMClass=spotify
-    TryExec=spotify
-  '';
-
   # Zed/Vesktop ship bare icon names Colloid lacks; use the names it has.
-  xdg.dataFile."applications/zed-gio.desktop".text = ''
+  xdg.dataFile."applications/dev.zed.Zed.desktop".text = ''
     [Desktop Entry]
     Type=Application
     Name=Zed
@@ -141,7 +128,7 @@ in
     StartupWMClass=dev.zed.Zed
   '';
 
-  xdg.dataFile."applications/vesktop-gio.desktop".text = ''
+  xdg.dataFile."applications/vesktop.desktop".text = ''
     [Desktop Entry]
     Type=Application
     Name=Vesktop
@@ -153,7 +140,7 @@ in
   '';
 
   # Helium has no icon in Colloid; use the Chromium one.
-  xdg.dataFile."applications/helium-gio.desktop".text = ''
+  xdg.dataFile."applications/helium.desktop".text = ''
     [Desktop Entry]
     Type=Application
     Name=Helium

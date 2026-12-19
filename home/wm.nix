@@ -43,6 +43,19 @@ let
     pidof hyprlock >/dev/null 2>&1 || exec ${pkgs.hyprlock}/bin/hyprlock "$@"
   '';
 
+  # Lock after 5 min idle, screen off after 10. The Lua config only accepts
+  # hl.dsp.* dispatches, so plain `hyprctl dispatch dpms off` fails.
+  dpms = state: "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({action = \"${state}\"})'";
+  idle = pkgs.writeShellScript "idle" ''
+    exec ${pkgs.swayidle}/bin/swayidle -w \
+      timeout 300 ${lock}/bin/lock \
+      timeout 600 ${lib.escapeShellArg (dpms "off")} \
+      resume ${lib.escapeShellArg (dpms "on")} \
+      before-sleep ${lock}/bin/lock \
+      lock ${lock}/bin/lock \
+      after-resume ${lib.escapeShellArg "${dpms "off"}; sleep 1; ${dpms "on"}"}
+  '';
+
   # SUPER + C: pick a clipboard-history entry in anyrun (stdin plugin).
   clip-picker = pkgs.writeShellScriptBin "clip-picker" ''
     selection="$(cliphist list | anyrun --plugins libstdin.so)"
@@ -726,13 +739,13 @@ in
           action = lua ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
         }
 
-        # Four-finger tap: kill the focused window.
+        # Four-finger tap: close the focused window.
         {
           pattern = {
             kind = "tap";
             fingers = 4;
           };
-          action = lua "hl.dsp.window.kill()";
+          action = lua "hl.dsp.window.close()";
         }
 
         # Two-finger pinch out: toggle fullscreen.
@@ -755,7 +768,7 @@ in
                 -- Start the fake graphical-session target; without it the real target never comes up.
                 hl.exec_cmd("systemctl --user start nixos-fake-graphical-session.target")
                 hl.exec_cmd("waybar")
-                hl.exec_cmd("swayidle -w before-sleep 'lock' lock 'lock' after-resume 'hyprctl dispatch dpms off; sleep 1; hyprctl dispatch dpms on'")
+                hl.exec_cmd("${idle}")
                 hl.exec_cmd("blueman-applet")
                 -- hyprpaper, swayosd and cliphist run as systemd services via graphical-session.target.
               end
@@ -855,7 +868,7 @@ in
 
         (exec "SUPER + V" "codium")
         (exec "SUPER + Z" "zeditor --existing")
-        (exec "ALT + S" "$HOME/.local/share/spotify/spotify")
+        (exec "ALT + S" "$HOME/.local/bin/spotify")
         (exec "SUPER + I" "idea")
 
         # tab navigation
