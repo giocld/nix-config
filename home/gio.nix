@@ -30,27 +30,28 @@
     opencode-desktop
     crypt
     obsidian
-    zathura
   ];
 
   programs = {
     git = {
       enable = true;
-      settings.user.email = "georgspiliopouloss@gmail.com";
-      settings.user.name = "giocld";
+      settings = {
+        user = {
+          email = "georgspiliopouloss@gmail.com";
+          name = "giocld";
+        };
+        merge.conflictStyle = "zdiff3";
+      };
+    };
 
-      # delta as pager; --color-only stops the interactive filter from
-      # re-processing ANSI codes.
-      settings.core.pager = "delta";
-      settings.interactive.diffFilter = "delta --color-only";
-
-      settings.delta = {
+    delta = {
+      enable = true;
+      enableGitIntegration = true;
+      options = {
         navigate = true;
         line-numbers = true;
         side-by-side = true;
       };
-
-      settings.merge.conflictStyle = "zdiff3";
     };
 
     git-credential-oauth.enable = true;

@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   colors = config.lib.stylix.colors.withHashtag;
@@ -47,30 +52,18 @@ in
       enable = true;
 
       discord.electron.enable = false;
-
-      # Stylix's nixcord target still reads the legacy flag until upstream
-      # migrates to the new nixcord layout.
+      # Stylix's nixcord target still reads this legacy option.
       discord.equicord.enable = false;
 
-      vesktop = {
-        enable = true;
-      };
+      vesktop.enable = true;
 
       config = {
         # nixcord generates this exact filename from the stylix palette.
         enabledThemes = lib.mkForce [ "stylix.theme.css" ];
         plugins = {
-          gifPaste = {
-            enable = true;
-          };
-
-          fakeNitro = {
-            enable = true;
-          };
-
-          fixCodeblockGap = {
-            enable = true;
-          };
+          gifPaste.enable = true;
+          fakeNitro.enable = true;
+          fixCodeblockGap.enable = true;
         };
 
         useQuickCss = true;
@@ -92,11 +85,7 @@ in
     imv = {
       enable = true;
 
-      settings = {
-        options = {
-          background = colors.base00;
-        };
-      };
+      settings.options.background = colors.base00;
     };
 
     zathura.enable = true;
@@ -186,24 +175,6 @@ in
     '';
   };
 
-  # ZCode rewrites this entry to point at the raw AppImage, which cannot
-  # self-mount on NixOS; force = true reclaims the path each activation.
-  home.file.".local/share/applications/zcode.desktop" = {
-    force = true;
-    text = ''
-      [Desktop Entry]
-      Name=ZCode
-      Comment=ZCode Desktop App
-      Exec=${pkgs.appimage-run}/bin/appimage-run ${config.home.homeDirectory}/Downloads/ZCode-3.14.4-linux-x64.AppImage %U
-      Icon=zcode
-      Type=Application
-      Terminal=false
-      StartupWMClass=ZCode
-      Categories=Development;
-      MimeType=x-scheme-handler/zcode;
-    '';
-  };
-
   home.file.".local/bin/spicetify-setup.sh" = {
     source = ./files/.local/bin/spicetify-setup.sh;
     executable = true;
@@ -244,25 +215,24 @@ in
   '';
 
   # yazi with the custom vague flavor (mirrors the Zed Vague palette)
-  home.file.".config/yazi/theme.toml" = {
-    source = ./files/.config/yazi/theme.toml;
-  };
-  home.file.".config/yazi/flavors/vague.yazi/flavor.toml" = {
-    source = ./files/.config/yazi/flavors/vague.yazi/flavor.toml;
-  };
+  xdg.configFile."yazi/theme.toml".source = ./files/.config/yazi/theme.toml;
+  xdg.configFile."yazi/flavors/vague.yazi/flavor.toml".source =
+    ./files/.config/yazi/flavors/vague.yazi/flavor.toml;
 
   xdg.mimeApps = {
     enable = true;
 
-    defaultApplications = let
-      helium = [
-        "helium.desktop"
-      ];
-    in {
-      "text/xml" = helium;
-      "text/html" = helium;
-      "x-scheme-handler/http" = helium;
-      "x-scheme-handler/https" = helium;
-    };
+    defaultApplications =
+      let
+        helium = [
+          "helium.desktop"
+        ];
+      in
+      {
+        "text/xml" = helium;
+        "text/html" = helium;
+        "x-scheme-handler/http" = helium;
+        "x-scheme-handler/https" = helium;
+      };
   };
 }

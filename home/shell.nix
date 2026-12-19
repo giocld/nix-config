@@ -1,25 +1,27 @@
 { pkgs, ... }:
 
+let
+  script = name: {
+    source = ./files/.local/bin/${name};
+    executable = true;
+  };
+in
 {
   home.packages = with pkgs; [
     tilt
 
-    lazygit
     lazydocker
     fastfetch
 
     ffmpeg
-    p7zip
+    _7zz
     unzip
     gnumake
     fluidsynth
     bun
 
-    fish
     eza
     starship
-    fluidsynth
-    soundfont-fluid
     wlr-randr
     fuzzel
   ];
@@ -79,24 +81,17 @@
     };
   };
 
+  xdg.configFile."fish/config.fish".source = ./files/.config/fish/config.fish;
+  xdg.configFile."fish/conf.d/solitude_theme.fish".source =
+    ./files/.config/fish/conf.d/solitude_theme.fish;
+  xdg.configFile."starship/starship.toml".source = ./files/.config/starship/starship.toml;
+  xdg.configFile."fastfetch/config.jsonc".source = ./files/.config/fastfetch/config.jsonc;
+  xdg.configFile."fastfetch/logo.txt".source = ./files/.config/fastfetch/logo.txt;
+  xdg.configFile."fuzzel/fuzzel.ini".source = ./files/.config/fuzzel/fuzzel.ini;
+
   home.file = {
-    ".config/fish/config.fish".source = ./files/.config/fish/config.fish;
-    ".config/fish/conf.d/solitude_theme.fish".source = ./files/.config/fish/conf.d/solitude_theme.fish;
-    ".config/starship/starship.toml".source = ./files/.config/starship/starship.toml;
-    ".config/fastfetch/config.jsonc".source = ./files/.config/fastfetch/config.jsonc;
-    ".config/fastfetch/logo.txt".source = ./files/.config/fastfetch/logo.txt;
-    ".config/fuzzel/fuzzel.ini".source = ./files/.config/fuzzel/fuzzel.ini;
-    ".local/bin/audio-menu" = {
-      source = ./files/.local/bin/audio-menu;
-      executable = true;
-    };
-    ".local/bin/tmux-session-picker" = {
-      source = ./files/.local/bin/tmux-session-picker;
-      executable = true;
-    };
-    ".local/bin/tmux-dev" = {
-      source = ./files/.local/bin/tmux-dev;
-      executable = true;
-    };
+    ".local/bin/audio-menu" = script "audio-menu";
+    ".local/bin/tmux-session-picker" = script "tmux-session-picker";
+    ".local/bin/tmux-dev" = script "tmux-dev";
   };
 }
