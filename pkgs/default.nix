@@ -46,6 +46,14 @@ inputs: final: prev: {
     };
   };
 
+  # blueman hardcodes a battery emoji in the tray tooltip.
+  blueman = prev.blueman.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace blueman/plugins/applet/ShowConnected.py \
+        --replace-fail ' 🔋{Battery' ' {Battery'
+    '';
+  });
+
   # localsend dlopens libz.so.1 without listing zlib in runtimeDependencies.
   localsend = prev.localsend.overrideAttrs (old: {
     runtimeDependencies = (old.runtimeDependencies or [ ]) ++ [ final.zlib ];

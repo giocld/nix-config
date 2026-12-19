@@ -262,7 +262,7 @@ require("lualine").setup {
       {
         "filename",
         symbols = {
-          readonly = "[🔒]",
+          readonly = "[RO]",
         },
       },
     },
@@ -308,7 +308,7 @@ require("lualine").setup {
       {
         "diagnostics",
         sources = { "nvim_diagnostic" },
-        symbols = { error = "🆇 ", warn = "!", info = "𝒊", hint = " " },
+        symbols = { error = "x ", warn = "!", info = "𝒊", hint = " " },
       },
       {
         mixed_indent,

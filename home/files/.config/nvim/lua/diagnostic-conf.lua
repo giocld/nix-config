@@ -8,7 +8,7 @@ diagnostic.config {
   virtual_lines = false,
   signs = {
     text = {
-      [diagnostic.severity.ERROR] = "🆇",
+      [diagnostic.severity.ERROR] = "x",
       [diagnostic.severity.WARN] = "!",
       [diagnostic.severity.INFO] = "𝒊",
       [diagnostic.severity.HINT] = "",
