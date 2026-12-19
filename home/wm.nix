@@ -655,21 +655,6 @@ in
           move = "cursor_x-(window_w*0.5) monitor_h-window_h-33";
         }
 
-        # DeltaTune now-playing overlay: undecorated, no focus steal, pinned everywhere.
-        {
-          name = "deltatune-overlay";
-          match = {
-            title = "^DeltaTune$";
-          };
-          decorate = false;
-          float = true;
-          pin = true;
-          no_focus = true;
-          no_shadow = true;
-          no_blur = true;
-          no_anim = true;
-        }
-
       ];
 
       # Blur behind swaync and waybar; the CSS supplies the translucent tint.

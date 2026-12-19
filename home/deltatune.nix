@@ -16,7 +16,7 @@ in
 {
   systemd.user.services.deltatune = {
     Unit = {
-      Description = "DeltaTune now-playing overlay (one instance per monitor)";
+      Description = "DeltaTune now-playing overlay";
       After = [
         "default.target"
         "pipewire.service"
@@ -28,7 +28,6 @@ in
       Type = "simple";
       ExecStart = deltatuneGuard;
       Environment = [
-        "DISPLAY=:0"
         "WAYLAND_DISPLAY=wayland-1"
       ];
       Restart = "on-failure";
