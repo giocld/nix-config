@@ -1,5 +1,4 @@
-# System-level tuning: nothing here changes what programs run, only how the
-# kernel schedules and reclaims memory/CPU.
+# System-level tuning: kernel scheduling and memory/CPU reclaim only.
 
 { lib, pkgs, ... }:
 

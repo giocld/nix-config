@@ -16,7 +16,7 @@
     jetbrains-mono
   ];
 
-  # configuration.nix disables speechd; Plasma's orca module re-enables it.
+  # Plasma's orca module enables speechd; not wanted.
   services.speechd.enable = lib.mkForce false;
 
   # Plasma enables this by default; it conflicts with Watt, which exposes the
@@ -52,7 +52,7 @@
     # Windows 11-style snap zones (KWin script).
     kdePackages.kzones
 
-    # Keeps Plasma panels at 82% opacity (lighter glass bars).
+    # Keeps Plasma panels at 72% opacity.
     panel-opacity
 
     # Reads the active KWin window caption for the top-bar app name.

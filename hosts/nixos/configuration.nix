@@ -1,42 +1,54 @@
-{ username, assets, lib, pkgs, ... }:
+{ config, username, assets, lib, pkgs, ... }:
 
+let
+  ifGovernor = v: { "if" = { is-governor-available = v; }; "then" = v; };
+  ifEpp = v: { "if" = { is-energy-performance-preference-available = v; }; "then" = v; };
+  ifPlatformProfile = v: { "if" = { is-platform-profile-available = v; }; "then" = v; };
+  turbo = b: { "if" = "?turbo-available"; "then" = b; };
+in
 {
   imports = [
     ./hardware-configuration.nix
     ./tuning.nix
   ];
 
-  boot.loader = {
-    efi.canTouchEfiVariables = true;
-    systemd-boot = {
-      enable = true;
-      # 256M ESP, ~27M per generation: keep few.
-      configurationLimit = 5;
-      # Max firmware resolution; only visible while holding Space.
-      consoleMode = "max";
+  boot = {
+    loader = {
+      efi.canTouchEfiVariables = true;
+      systemd-boot = {
+        enable = true;
+        # 256M ESP, ~27M per generation: keep few.
+        configurationLimit = 5;
+        # Max firmware resolution; only visible while holding Space.
+        consoleMode = "max";
+      };
+      timeout = 0;
     };
-    timeout = 0;
+
+    kernelParams = [
+      # Disable PSR: breaks s2idle resume on AMD APUs.
+      "amdgpu.dcdebugmask=0x10"
+      # Scatter-gather display path can wedge the whole resume on Krackan Point
+      # (Ryzen AI 3xx) s2idle; a contiguous framebuffer avoids it.
+      "amdgpu.sg_display=0"
+      # Drop the firmware BGRT logo from the framebuffer.
+      "bgrt_disable"
+      # Suppress boot text flashes between firmware, kernel and Plymouth.
+      "vt.global_cursor_default=0"
+      "udev.log_level=3"
+      "systemd.show_status=0"
+      # Use the firmware framebuffer for the splash so it shows before amdgpu
+      # appears from udev coldplug, ~6s in.
+      "plymouth.use-simpledrm=1"
+    ];
+
+    # Errors only on the console (default is 4); Plymouth covers the rest.
+    consoleLogLevel = 3;
+
+    plymouth.enable = true;
+
+    tmp.useTmpfs = true;
   };
-
-  boot.kernelParams = [
-    # Disable PSR: breaks s2idle resume on AMD APUs.
-    "amdgpu.dcdebugmask=0x10"
-    # Scatter-gather display path can wedge the whole resume on Krackan Point
-    # (Ryzen AI 3xx) s2idle; a contiguous framebuffer avoids it.
-    "amdgpu.sg_display=0"
-    # Drop the firmware BGRT logo from the framebuffer.
-    "bgrt_disable"
-    # Suppress boot text flashes between firmware, kernel and Plymouth.
-    "vt.global_cursor_default=0"
-    "udev.log_level=3"
-    "systemd.show_status=0"
-    # Use the firmware framebuffer for the splash so it shows before amdgpu
-    # appears from udev coldplug, ~6s in.
-    "plymouth.use-simpledrm=1"
-  ];
-
-  # Errors only on the console (default is 4); Plymouth covers the rest.
-  boot.consoleLogLevel = 3;
 
   # No disk swap; zram with zstd gives ~3:1 on 14GiB of RAM before OOM.
   zramSwap = {
@@ -46,33 +58,26 @@
     priority = 100;
   };
 
-  boot.plymouth.enable = true;
-  stylix.targets.plymouth = {
-    logo = assets.boot;
-    logoAnimated = true;
+  networking = {
+    hostName = "nixos";
+    firewall = {
+      checkReversePath = "loose";
+      # LocalSend uses one port for transfer and multicast discovery.
+      allowedTCPPorts = [ 53317 ];
+      allowedUDPPorts = [ 53317 ];
+    };
+    networkmanager = {
+      enable = true;
+      wifi.backend = "iwd";
+      # Powersave off: ~258 to 286Mbit/s and ping jitter 7.5ms to 0.5ms,
+      # at some cost in idle battery.
+      wifi.powersave = false;
+    };
+    wireless.iwd = {
+      enable = true;
+      settings.Settings.AlwaysRandomizeAddress = true;
+    };
   };
-
-  console.keyMap = lib.mkForce "us";
-
-  networking.hostName = "nixos";
-  networking.firewall.checkReversePath = "loose";
-  # LocalSend uses one port for transfer and multicast discovery.
-  networking.firewall.allowedTCPPorts = [ 53317 ];
-  networking.firewall.allowedUDPPorts = [ 53317 ];
-  networking.networkmanager = {
-    enable = true;
-    wifi.backend = "iwd";
-    # Powersave off: ~258 to 286Mbit/s and ping jitter 7.5ms to 0.5ms,
-    # at some cost in idle battery.
-    wifi.powersave = false;
-  };
-  networking.wireless.iwd = {
-    enable = true;
-    settings.Settings.AlwaysRandomizeAddress = true;
-  };
-
-  # GC is handled by programs.nh.clean; nix.gc would be a second timer on the
-  # same job.
 
   time.timeZone = "Europe/Athens";
 
@@ -120,8 +125,6 @@
     alsa.support32Bit = true;
     pulse.enable = true;
   };
-
-  services.speechd.enable = false;
 
   services.journald.settings.Journal.SystemMaxUse = "500M";
 
@@ -188,12 +191,13 @@
     nh = {
       enable = true;
 
+      # Replaces nix.gc; enabling both would run two timers for one job.
       clean = {
         enable = true;
         extraArgs = "--keep-since 4d --keep 3";
       };
 
-      flake = lib.mkForce "/home/gio/Projects/nix-config";
+      flake = "/home/${username}/Projects/nix-config";
     };
 
     thunar = {
@@ -228,11 +232,11 @@
         # Not governor/platform-profile=performance: on amd-pstate-epp that pins
         # max frequency and raises the TDP cap, giving 90-100C under load.
         cpu = {
-          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
-          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "performance"; }; "then" = "performance"; };
-          turbo = { "if" = "?turbo-available"; "then" = true; };
+          governor = ifGovernor "powersave";
+          energy-performance-preference = ifEpp "performance";
+          turbo = turbo true;
         };
-        power.platform-profile = { "if" = { is-platform-profile-available = "balanced"; }; "then" = "balanced"; };
+        power.platform-profile = ifPlatformProfile "balanced";
       }
       {
         name = "manual-balanced";
@@ -244,9 +248,9 @@
           ];
         };
         cpu = {
-          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
-          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "balance_performance"; }; "then" = "balance_performance"; };
-          turbo = { "if" = "?turbo-available"; "then" = true; };
+          governor = ifGovernor "powersave";
+          energy-performance-preference = ifEpp "balance_performance";
+          turbo = turbo true;
         };
         power.platform-profile = "$power-profile-preference";
       }
@@ -260,9 +264,9 @@
           ];
         };
         cpu = {
-          governor = { "if" = { is-governor-available = "powersave"; }; "then" = "powersave"; };
-          energy-performance-preference = { "if" = { is-energy-performance-preference-available = "power"; }; "then" = "power"; };
-          turbo = { "if" = "?turbo-available"; "then" = false; };
+          governor = ifGovernor "powersave";
+          energy-performance-preference = ifEpp "power";
+          turbo = turbo false;
         };
         power.platform-profile = { first-available-platform-profile = [ "low-power" "quiet" ]; };
       }
@@ -273,16 +277,21 @@
 
   # HM activation runs before the session bus, and the gvfsd-fuse fallback to
   # $HOME/.gvfs leaves a dead mount that breaks listing $HOME in Nautilus.
-  systemd.services."home-manager-gio".environment.GVFS_DISABLE_FUSE = "1";
+  systemd.services."home-manager-${username}".environment.GVFS_DISABLE_FUSE = "1";
 
   services = {
     blueman.enable = true;
+    fwupd.enable = true;
     gvfs.enable = true;
-    tumbler.enable = true;
-  };
 
-  # Suwayomi manga server, bundled WebUI at http://localhost:4567.
-  services.suwayomi-server.enable = true;
+    # Suwayomi manga server, bundled WebUI at http://localhost:4567.
+    suwayomi-server.enable = true;
+    tumbler.enable = true;
+
+    udev.packages = [
+      pkgs.swayosd
+    ];
+  };
 
   xdg.portal = {
     enable = true;
@@ -295,10 +304,6 @@
     after = [ "waybar.service" ];
     serviceConfig.Environment = "DISPLAY=:0 WAYLAND_DISPLAY=wayland-1";
   };
-
-  services.udev.packages = [
-    pkgs.swayosd
-  ];
 
   systemd.services.swayosd-libinput-backend = {
     description = "swayosd libinput backend";
@@ -359,7 +364,6 @@
     ];
 
     substituters = [
-      "https://cache.nixos.org"
       "https://anyrun.cachix.org"
       "https://devenv.cachix.org"
       "https://nix-community.cachix.org"
@@ -368,7 +372,6 @@
     trusted-public-keys = [
       "anyrun.cachix.org-1:pqBobmOjI7nKlsUMV25u9QHa9btJK65/C8vnO3p346s="
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-      "hydra.nixos.org-1:CNHJZBh9K4tP3EKF6FkkgeVYsS3ohTl+oS0Qa8bezVs="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
 
@@ -386,9 +389,21 @@
     # Stylix's release metadata lags nixpkgs; with follows the check is noise.
     enableReleaseChecks = false;
 
-    # Stylix has no KDE Qt backend; Plasma's look comes from plasma-manager and
-    # the panel colorizer in home/kde.nix.
-    targets.qt.enable = false;
+    targets = {
+      # Stylix has no KDE Qt backend; Plasma is themed in home/kde.nix.
+      qt.enable = false;
+
+      plymouth = {
+        logo = assets.boot;
+        logoAnimated = true;
+      };
+
+      gnome-text-editor.enable = false;
+
+      # Chromium policies make Chromium-based browsers (Helium, Chrome) report
+      # "managed by your organisation" and lock their theme.
+      chromium.enable = false;
+    };
 
     # Solitude palette plus its starry mountaineer wallpaper.
     image = assets.solitude;
@@ -426,11 +441,6 @@
       };
     };
   };
-  stylix.targets.gnome-text-editor.enable = false;
-
-  # Chromium policies make Chromium-based browsers (Helium, Chrome) report
-  # "managed by your organisation" and lock their theme.
-  stylix.targets.chromium.enable = false;
 
   home-manager.users.${username} = {
     stylix.targets.gnome-text-editor.enable = false;
@@ -467,20 +477,10 @@
         }
       ];
 
-      workspace_rule = [
-        { workspace = "1";  monitor = "eDP-1"; }
-        { workspace = "2";  monitor = "eDP-1"; }
-        { workspace = "3";  monitor = "eDP-1"; }
-        { workspace = "4";  monitor = "eDP-1"; }
-        { workspace = "5";  monitor = "eDP-1"; }
-        { workspace = "6";  monitor = "eDP-1"; }
-        { workspace = "7";  monitor = "eDP-1"; }
-        { workspace = "8";  monitor = "eDP-1"; }
-        { workspace = "9";  monitor = "eDP-1"; }
-        { workspace = "10"; monitor = "eDP-1"; }
-      ];
-
-      # Window decoration lives in home/wm.nix; an override here would shadow it.
+      workspace_rule = builtins.genList (i: {
+        workspace = toString (i + 1);
+        monitor = "eDP-1";
+      }) 10;
     };
   };
 
@@ -490,29 +490,22 @@
     "/share/soundfonts"
   ];
 
-  boot.tmp.useTmpfs = true;
-
-  services.fwupd.enable = true;
-
   environment.systemPackages = with pkgs; [
-    networkmanager
     iw
-    blueman
     docker-compose
     podman-compose
     podman-tui
     dive
     devenv
     android-tools
-
     soundfont-fluid
 
     swayosd
     obs-studio
 
-    # Observability: thermals / freq / SSD / GPU / USB / video accel
+    # Observability
     lm_sensors
-    linuxPackages.cpupower
+    config.boot.kernelPackages.cpupower
     smartmontools
     nvme-cli
     vulkan-tools
@@ -520,7 +513,7 @@
     usbutils
     libva-utils
 
-    # GPU compute verify
+    # GPU compute
     clinfo
     rocmPackages.rocminfo
     rocmPackages.rocm-smi
