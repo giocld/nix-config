@@ -1,56 +1,61 @@
 #!/usr/bin/env bash
 # Waybar cat: runs faster with CPU load, falls asleep when idle. Pure bash
-# builtins, so the loop forks no processes (each fork is a CPU wakeup).
+# builtins (no forks), and while asleep it wakes only every 2s so the CPU
+# can stay in deep idle.
 set -euo pipefail
 
 AWAKE_FRAMES=(A B C D E)
 SLEEP_FRAMES=(G H I J K L M N)
-SLEEP_AFTER=4 # idle cycles before the cat falls asleep
+SLEEP_AFTER=4      # idle awake cycles before the cat falls asleep
+IDLE_PERMILLE=20   # below 2% CPU counts as idle
+ASLEEP_FRAME=2     # seconds per frame while asleep
 
 # `read -t` on a pipe that never delivers data is a sleep without forking.
 exec {sleep_fd}<> <(:)
 nap() { read -rt "$1" -u "$sleep_fd" || true; }
 
-read_cpu() {
-  local _ user nice sys idle
+prev_active=0 prev_total=0
+# Sets $util: CPU use in per-mille since the previous call.
+sample_cpu() {
+  local _ user nice sys idle active total
   read -r _ user nice sys idle _ </proc/stat
   active=$((user + nice + sys))
   total=$((active + idle))
+  util=0
+  if ((total > prev_total && active >= prev_active)); then
+    util=$(((active - prev_active) * 1000 / (total - prev_total)))
+  fi
+  prev_active=$active prev_total=$total
 }
 
-read_cpu
-prev_active=$active prev_total=$total
-count=0
+sample_cpu
+idle_cycles=0
 
 while true; do
-  read_cpu
-  delta_active=$((active - prev_active))
-  delta_total=$((total - prev_total))
-  prev_active=$active prev_total=$total
-
-  # Utilization in per-mille.
-  util=0
-  if ((delta_total > 0 && delta_active >= 0)); then
-    util=$((delta_active * 1000 / delta_total))
+  if ((idle_cycles >= SLEEP_AFTER)); then
+    # Asleep: slow frames, wake as soon as there is load.
+    for frame in "${SLEEP_FRAMES[@]}"; do
+      echo "$frame"
+      nap "$ASLEEP_FRAME"
+      sample_cpu
+      if ((util >= IDLE_PERMILLE)); then
+        idle_cycles=0
+        break
+      fi
+    done
+    continue
   fi
 
-  # Frame time: 0.22s idle down to 0.12s at full load.
-  ms=$((220 - util / 10))
-  printf -v speed '0.%03d' "$ms"
-
-  if ((util < 20)); then
-    count=$((count + 1))
+  # Awake: 0.22s per frame when idle, down to 0.12s at full load.
+  sample_cpu
+  printf -v speed '0.%03d' $((220 - util / 10))
+  if ((util < IDLE_PERMILLE)); then
+    idle_cycles=$((idle_cycles + 1))
   else
-    count=0
+    idle_cycles=0
   fi
 
-  if ((count >= SLEEP_AFTER)); then
-    frames=("${SLEEP_FRAMES[@]}")
-  else
-    frames=("${AWAKE_FRAMES[@]}")
-  fi
-
-  for frame in "${frames[@]}"; do
+  for frame in "${AWAKE_FRAMES[@]}"; do
     echo "$frame"
     nap "$speed"
   done

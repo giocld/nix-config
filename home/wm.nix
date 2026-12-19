@@ -388,7 +388,7 @@ in
           format = "{icon} {capacity}%";
           format-icons = [ "" "" "" "" "" ];
           format-time = "{H}h{M}m";
-          tooltip-format = "{time}\\nClick to pick power plan";
+          tooltip-format = "{time}\nClick to pick power plan";
           on-click = "${config.home.homeDirectory}/.local/bin/power-menu";
         };
       };
