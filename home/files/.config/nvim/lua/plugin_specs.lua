@@ -38,6 +38,14 @@ local plugin_specs = {
     end,
   },
   {
+    "JetBrains/intellij-lsp.nvim",
+    dependencies = { "mfussenegger/nvim-dap" },
+    lazy = false,
+    opts = {
+      colorscheme = false, -- preserve the configured ashen theme
+    },
+  },
+  {
     "dnlhc/glance.nvim",
     config = function()
       require("config.glance")
