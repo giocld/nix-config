@@ -125,6 +125,7 @@ in
   # hyprlock keeps only its first background block, dropping the custom blur.
   stylix.targets.hyprlock.enable = false;
   stylix.targets.swaync.enable = false;
+  stylix.targets.river.enable = false;
 
   home.packages = with pkgs; [
     localsend

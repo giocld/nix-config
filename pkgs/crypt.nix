@@ -83,7 +83,7 @@ let
   # real in the stubbed source, or everything built on it fails. Skip
   # `cargo check`; only the build's artifacts are reused.
   deps = craneLib.buildDepsOnly (
-    common
+    removeAttrs common [ "src" ]
     // {
       dummySrc = craneLib.mkDummySrc {
         inherit src;
