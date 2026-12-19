@@ -283,6 +283,33 @@ in
 
   systemd.services.watt.environment.WATT_CONFIG = "/etc/watt.toml";
 
+  # Start Suwayomi (~600M of JVM) on the first WebUI request instead of at boot,
+  # and stop it after 15 idle minutes. An open WebUI tab keeps it alive, but
+  # scheduled library updates only run while it is up.
+  systemd.sockets.suwayomi-proxy = {
+    wantedBy = [ "sockets.target" ];
+    listenStreams = [ "127.0.0.1:8080" ];
+  };
+  systemd.services.suwayomi-proxy = {
+    requires = [ "suwayomi-server.service" ];
+    after = [ "suwayomi-server.service" ];
+    serviceConfig = {
+      # Hold the first request until the JVM accepts connections.
+      ExecStartPre = pkgs.writeShellScript "wait-for-suwayomi" ''
+        for _ in $(seq 1 120); do
+          (exec 3<>/dev/tcp/127.0.0.1/8081) 2>/dev/null && exit 0
+          sleep 0.5
+        done
+        exit 1
+      '';
+      ExecStart = "${pkgs.systemd}/lib/systemd/systemd-socket-proxyd --exit-idle-time=15min 127.0.0.1:8081";
+    };
+  };
+  systemd.services.suwayomi-server = {
+    wantedBy = lib.mkForce [ ];
+    unitConfig.StopWhenUnneeded = true;
+  };
+
   # HM activation runs before the session bus, and the gvfsd-fuse fallback to
   # $HOME/.gvfs leaves a dead mount that breaks listing $HOME in Nautilus.
   systemd.services."home-manager-${username}".environment.GVFS_DISABLE_FUSE = "1";
@@ -292,8 +319,15 @@ in
     fwupd.enable = true;
     gvfs.enable = true;
 
-    # Suwayomi manga server, bundled WebUI at http://localhost:4567.
-    suwayomi-server.enable = true;
+    # Suwayomi manga server, WebUI at http://localhost:8080 (socket-activated,
+    # see below). The server itself listens on 8081.
+    suwayomi-server = {
+      enable = true;
+      settings.server = {
+        ip = "127.0.0.1";
+        port = 8081;
+      };
+    };
     tumbler.enable = true;
 
     udev.packages = [
