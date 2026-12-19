@@ -59,8 +59,6 @@ let
 
   idle = pkgs.writeShellScript "idle" ''
     exec ${pkgs.swayidle}/bin/swayidle -w \
-      timeout 600 ${lib.escapeShellArg (dpms "off")} \
-      resume ${lib.escapeShellArg (dpms "on")} \
       before-sleep ${lock-for-sleep} \
       lock ${lock}/bin/lock \
       after-resume ${lib.escapeShellArg "${dpms "off"}; sleep 1; ${dpms "on"}"}
