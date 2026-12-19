@@ -86,7 +86,6 @@
           liquidglass-widgets
           magnitude
           opencode-desktop
-          openmono
           panel-opacity
           pi
           serenity-emoji

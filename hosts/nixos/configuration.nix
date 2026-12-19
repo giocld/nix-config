@@ -427,17 +427,17 @@ in
 
       serif = {
         name = "OpenMono Nerd";
-        package = pkgs.openmono;
+        package = pkgs.openmono-nerd;
       };
 
       sansSerif = {
         name = "OpenMono Nerd";
-        package = pkgs.openmono;
+        package = pkgs.openmono-nerd;
       };
 
       monospace = {
         name = "OpenMono Nerd";
-        package = pkgs.openmono;
+        package = pkgs.openmono-nerd;
       };
     };
   };

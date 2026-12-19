@@ -6,7 +6,6 @@ inputs: final: prev: {
   liquidglass-widgets = final.callPackage ./liquidglass-widgets.nix { };
   magnitude = final.callPackage ./magnitude.nix { };
   opencode-desktop = final.callPackage ./opencode-desktop.nix { };
-  openmono = final.callPackage ./openmono.nix { };
   panel-opacity = final.callPackage ./panel-opacity.nix { };
   pi = final.callPackage ./pi.nix { };
   pywalfox-extension = final.callPackage ./pywalfox-extension.nix { };
