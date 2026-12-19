@@ -202,7 +202,10 @@ in
       fi
 
       # Under XWayland Spotify keeps rendering while hidden (~3x the CPU).
-      exec "$DEST/spotify" --ozone-platform=wayland "$@"
+      # HardwareMediaKeyHandling registers a second, empty Chromium MPRIS player
+      # next to Spotify's own.
+      exec "$DEST/spotify" --ozone-platform=wayland \
+        --disable-features=HardwareMediaKeyHandling "$@"
     '';
   };
 

@@ -39,13 +39,13 @@
 .floating-notifications.background .notification-row .notification-background .notification {
   background: @card;
   border: 1px solid @edge;
-  border-left: 4px solid @tile;
+  border-left: 3px solid @tile;
   border-radius: 0;
   box-shadow: none;
 }
 
 .floating-notifications.background .notification-row .notification-background .notification.critical {
-  border-left: 4px solid @urgent;
+  border-left: 3px solid @urgent;
 }
 
 .notification.critical .summary {
@@ -53,7 +53,7 @@
 }
 
 .floating-notifications.background .notification-row .notification-background .notification .notification-content {
-  margin: 10px 12px 10px 12px;
+  margin: 12px 14px;
 }
 
 .floating-notifications.background .notification-row .notification-background .notification > *:last-child > * {
@@ -111,9 +111,9 @@
 .summary {
   font-family: "OpenMono Nerd";
   font-weight: bold;
-  font-size: 14px;
+  font-size: 13px;
   color: @base06;
-  padding-bottom: 3px;
+  padding-bottom: 4px;
 }
 
 .time {
@@ -124,9 +124,10 @@
 }
 
 .body {
-  font-size: 13px;
+  font-size: 12px;
   font-family: "OpenMono Nerd";
   color: @muted;
+  line-height: 1.35;
 }
 
 .floating-notifications.background .notification-row .notification-background .close-button {
