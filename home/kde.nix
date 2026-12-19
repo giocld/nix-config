@@ -204,30 +204,6 @@ in
       };
     };
 
-    # No idle suspend, display blank or dim, and no auto-lock: the machine
-    # does not resume reliably from s2idle.
-    powerdevil =
-      let
-        noSleep = {
-          autoSuspend.action = "nothing";
-          turnOffDisplay.idleTimeout = "never";
-          dimDisplay.enable = false;
-          whenLaptopLidClosed = "doNothing";
-        };
-      in
-      {
-        AC = noSleep;
-        battery = noSleep;
-        lowBattery = noSleep;
-      };
-
-    kscreenlocker = {
-      autoLock = false;
-      timeout = 0;
-      lockOnStartup = false;
-      lockOnResume = false;
-    };
-
     # Windows-style tiling: half tiles on Meta+Left/Right, maximize/minimize
     # on Meta+Up/Down.
     shortcuts.kwin = {

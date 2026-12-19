@@ -23,22 +23,6 @@
   # same net.hadess.PowerProfiles interface.
   services.power-profiles-daemon.enable = lib.mkForce false;
 
-  # No sleep anywhere: logind ignores the keys and systemd refuses the requests.
-  # Plasma's idle settings are in home/kde.nix.
-  services.logind.settings.Login = {
-    HandleSuspendKey = "ignore";
-    HandleSuspendKeyLongPress = "ignore";
-    HandleHibernateKey = "ignore";
-    HandleHibernateKeyLongPress = "ignore";
-  };
-
-  systemd.sleep.settings.Sleep = {
-    AllowSuspend = "no";
-    AllowHibernation = "no";
-    AllowHybridSleep = "no";
-    AllowSuspendThenHibernate = "no";
-  };
-
   environment.systemPackages = with pkgs; [
     # Expose share/wayland-sessions/plasma.desktop to tuigreet's session list.
     kdePackages.plasma-workspace.sessions

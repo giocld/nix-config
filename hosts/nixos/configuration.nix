@@ -13,8 +13,8 @@ in
   ];
 
   boot = {
-    # Krackan Point (Ryzen AI 300) amdgpu and s2idle fixes land in mainline
-    # first; the LTS default lags.
+    # s2idle resume froze on 6.18 LTS and works on 7.x: Krackan Point (Ryzen
+    # AI 300) amdgpu fixes land in mainline first. Lid suspend depends on this.
     kernelPackages = pkgs.linuxPackages_latest;
 
     loader = {
@@ -134,10 +134,6 @@ in
 
   services.logind.settings.Login = {
     HandlePowerKey = "ignore";
-    # Lid switch ignored: s2idle freezes this machine, so closing the lid means
-    # a power cycle. Revert to "suspend" once the resume hang is fixed.
-    HandleLidSwitch = "ignore";
-    HandleLidSwitchExternalPower = "ignore";
   };
 
   services.greetd = {
