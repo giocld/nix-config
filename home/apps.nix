@@ -201,7 +201,9 @@ in
               "$HOME/.local/bin/spicetify-setup.sh" >&2
       fi
 
-      exec "$DEST/spotify" "$@"
+      # Native Wayland: under XWayland it never learns its window is hidden and
+      # keeps rendering (~62% CPU hidden vs ~20% native, measured).
+      exec "$DEST/spotify" --ozone-platform=wayland "$@"
     '';
   };
 
