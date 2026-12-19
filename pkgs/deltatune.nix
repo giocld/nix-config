@@ -7,8 +7,8 @@ let
   src = fetchFromGitHub {
     owner = "giocld";
     repo = "deltatune";
-    rev = "6e07acc01ed92e6ea84d75390efd0d2b472068e6";
-    hash = "sha256-eaYtVylAR6ikUY6BKxBP3G/UzxhRkF4yFKPBpe20QpQ=";
+    rev = "efcabad60b1cbf3dc55f31359db82a6e404355e1";
+    hash = "sha256-X91wlcGKj4ezzro7ERuYydWUeVP0HFVZcv/fgYZWB6I=";
   };
 in
 rustPlatform.buildRustPackage {
