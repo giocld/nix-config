@@ -37,7 +37,6 @@
   "widgets": [
     "mpris",
     "title",
-    "dnd",
     "notifications"
   ],
 
@@ -46,10 +45,6 @@
       "text": "NOTIFICATIONS",
       "clear-all-button": true,
       "button-text": "CLEAR"
-    },
-
-    "dnd": {
-      "text": "FUCK OFF"
     },
 
     "mpris": {

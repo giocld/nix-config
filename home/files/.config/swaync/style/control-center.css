@@ -162,8 +162,7 @@ progressbar {
 /* ----------------------- WIDGETS ------------------------ */
 
 /* Section labels */
-.widget-title,
-.widget-dnd {
+.widget-title {
   margin: 4px 6px;
   font-size: 11px;
   font-weight: bold;
@@ -173,16 +172,12 @@ progressbar {
 
 .widget-title {
   margin-top: 10px;
-}
-
-.widget-dnd {
   margin-bottom: 8px;
   padding-bottom: 10px;
   border-bottom: 1px solid @edge;
 }
 
-.widget-title > label,
-.widget-dnd > label {
+.widget-title > label {
   font-size: 11px;
   color: @muted;
 }
@@ -208,36 +203,6 @@ progressbar {
 
 .widget-title button:hover label {
   color: @base00;
-}
-
-/* Do-not-disturb switch */
-.widget-dnd > switch {
-  background: @base01;
-  border: 1px solid @faint;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 2px;
-  min-width: 38px;
-}
-
-.widget-dnd > switch:hover {
-  border: 1px solid @tile;
-}
-
-.widget-dnd > switch:checked {
-  background: @urgent;
-  border: 1px solid @urgent;
-}
-
-.widget-dnd > switch slider {
-  background: @base05;
-  border-radius: 0;
-  min-width: 14px;
-  min-height: 14px;
-}
-
-.widget-dnd > switch:checked slider {
-  background: @base00;
 }
 
 /* -------------------- Music player ---------------------- */
