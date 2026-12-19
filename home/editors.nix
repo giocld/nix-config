@@ -1,15 +1,10 @@
 { lib, pkgs, ... }:
 
 let
-  flattenAttrs = path: set: builtins.foldl' (acc: name:
-    let
-      value = set.${name};
-      newPath = path ++ [ name ];
-    in
-      if builtins.isAttrs value
-      then acc // flattenAttrs newPath value
-      else acc // { "${builtins.concatStringsSep "." newPath}" = value; }
-  ) {} (builtins.attrNames set);
+  rule = scope: fg: {
+    inherit scope;
+    settings.foreground = fg;
+  };
 in
 {
   programs = {
@@ -23,7 +18,6 @@ in
 
     vscodium = {
       enable = true;
-      package = pkgs.vscodium;
 
       profiles.default = {
         extensions = with pkgs.vscode-extensions; [
@@ -31,66 +25,53 @@ in
           rust-lang.rust-analyzer
         ];
 
-        userSettings = flattenAttrs [] {
-          # ---- minimal ui ----
-          window = {
-            customMenuBarAltFocus = false;
-            menuBarVisibility = "toggle";
-            titleBarStyle = "native";
-            title = " ";
-            commandCenter = false;
-          };
+        userSettings = {
+          "window.customMenuBarAltFocus" = false;
+          "window.menuBarVisibility" = "toggle";
+          "window.titleBarStyle" = "native";
+          "window.title" = " ";
+          "window.commandCenter" = false;
 
-          workbench = {
-            colorTheme = lib.mkForce "Default Dark Modern";
-            startupEditor = "none";
-            activityBar.visible = false;
-            statusBar.visible = false;
-            layoutControl.enabled = false;
-            tree.renderIndentGuides = "none";
-            editor.showTabs = "none";
-          };
+          "workbench.colorTheme" = lib.mkForce "Default Dark Modern";
+          "workbench.startupEditor" = "none";
+          "workbench.activityBar.visible" = false;
+          "workbench.statusBar.visible" = false;
+          "workbench.layoutControl.enabled" = false;
+          "workbench.tree.renderIndentGuides" = "none";
+          "workbench.editor.showTabs" = "none";
 
-          editor = {
-            fontFamily = "OpenMono Nerd";
-            fontSize = lib.mkForce 12;
-            fontLigatures = true;
+          "editor.fontFamily" = "OpenMono Nerd";
+          "editor.fontSize" = lib.mkForce 12;
+          "editor.fontLigatures" = true;
+          "editor.minimap.enabled" = false;
+          "editor.glyphMargin" = false;
+          "editor.folding" = false;
+          "editor.showFoldingControls" = "never";
+          "editor.guides.indentation" = false;
+          "editor.renderLineHighlight" = "none";
+          "editor.renderWhitespace" = "none";
+          "editor.overviewRulerBorder" = false;
+          "editor.hideCursorInOverviewRuler" = true;
+          "editor.scrollbar.vertical" = "hidden";
+          "editor.scrollbar.horizontal" = "hidden";
+          "editor.stickyScroll.enabled" = false;
+          "editor.bracketPairColorization.enabled" = false;
+          "editor.cursorBlinking" = "phase";
+          "editor.cursorSmoothCaretAnimation" = "on";
+          "editor.tabSizing" = "shrink";
 
-            minimap.enabled = false;
-            glyphMargin = false;
-            folding = false;
-            showFoldingControls = "never";
-            guides.indentation = false;
-            renderLineHighlight = "none";
-            renderWhitespace = "none";
-            overviewRulerBorder = false;
-            hideCursorInOverviewRuler = true;
-            scrollbar.vertical = "hidden";
-            scrollbar.horizontal = "hidden";
-            stickyScroll.enabled = false;
-            bracketPairColorization.enabled = false;
-            cursorBlinking = "phase";
-            cursorSmoothCaretAnimation = "on";
-            tabSizing = "shrink";
-          };
+          "files.autoSave" = "onFocusChange";
 
-          files.autoSave = "onFocusChange";
+          "breadcrumbs.enabled" = false;
 
-          breadcrumbs.enabled = false;
+          "explorer.openEditors.visible" = 0;
+          "explorer.compactFolders" = true;
+          "explorer.decorations.colors" = false;
 
-          explorer = {
-            openEditors.visible = 0;
-            compactFolders = true;
-            decorations.colors = false;
-          };
+          "terminal.integrated.fontFamily" = "OpenMono Nerd";
+          "terminal.integrated.minimumContrastRatio" = 1;
 
-          terminal.integrated = {
-            fontFamily = "OpenMono Nerd";
-            minimumContrastRatio = 1;
-          };
-
-          # ---- vague workbench colors ----
-          workbench.colorCustomizations = {
+          "workbench.colorCustomizations" = {
             # base
             foreground = "#cacccc";
             descriptionForeground = "#7f7f7f";
@@ -98,7 +79,7 @@ in
             border = "#212121";
             contrastBorder = "#212121";
             focusBorder = "#798186";
-            selection.background = "#798186";
+            "selection.background" = "#798186";
             errorForeground = "#de6145";
 
             # editor
@@ -236,8 +217,7 @@ in
             "gitDecoration.untrackedResourceForeground" = "#798186";
           };
 
-          # ---- vague syntax colors ----
-          editor.tokenColorCustomizations = {
+          "editor.tokenColorCustomizations" = {
             comments = "#5d6367";
             strings = "#c9c2b4";
             numbers = "#d87c4a";
@@ -247,54 +227,54 @@ in
             variables = "#cacccc";
 
             textMateRules = [
-              { scope = "constant"; settings.foreground = "#d9dbdc"; }
-              { scope = "constant.language"; settings.foreground = "#a5aeb4"; }
-              { scope = "constant.numeric"; settings.foreground = "#d87c4a"; }
-              { scope = "constant.character"; settings.foreground = "#c9c2b4"; }
-              { scope = "constant.character.escape"; settings.foreground = "#d87c4a"; }
-              { scope = "constant.other"; settings.foreground = "#d9dbdc"; }
+              (rule "constant" "#d9dbdc")
+              (rule "constant.language" "#a5aeb4")
+              (rule "constant.numeric" "#d87c4a")
+              (rule "constant.character" "#c9c2b4")
+              (rule "constant.character.escape" "#d87c4a")
+              (rule "constant.other" "#d9dbdc")
 
-              { scope = "entity.name.function"; settings.foreground = "#9fa5a9"; }
-              { scope = "entity.name.function.macro"; settings.foreground = "#9fa5a9"; }
-              { scope = "entity.name.type"; settings.foreground = "#a5aeb4"; }
-              { scope = "entity.name.tag"; settings.foreground = "#a5aeb4"; }
-              { scope = "entity.name.label"; settings.foreground = "#9fa5a9"; }
-              { scope = "entity.other.attribute-name"; settings.foreground = "#aeaeae"; }
-              { scope = "entity.name.namespace"; settings.foreground = "#aeaeae"; }
+              (rule "entity.name.function" "#9fa5a9")
+              (rule "entity.name.function.macro" "#9fa5a9")
+              (rule "entity.name.type" "#a5aeb4")
+              (rule "entity.name.tag" "#a5aeb4")
+              (rule "entity.name.label" "#9fa5a9")
+              (rule "entity.other.attribute-name" "#aeaeae")
+              (rule "entity.name.namespace" "#aeaeae")
 
-              { scope = "keyword.operator"; settings.foreground = "#798186"; }
-              { scope = "storage.type"; settings.foreground = "#a5aeb4"; }
+              (rule "keyword.operator" "#798186")
+              (rule "storage.type" "#a5aeb4")
 
-              { scope = "support.function"; settings.foreground = "#9fa5a9"; }
-              { scope = "support.function.builtin"; settings.foreground = "#a5aeb4"; }
-              { scope = "support.type"; settings.foreground = "#a5aeb4"; }
-              { scope = "support.type.builtin"; settings.foreground = "#a5aeb4"; }
-              { scope = "support.variable.property"; settings.foreground = "#aeaeae"; }
+              (rule "support.function" "#9fa5a9")
+              (rule "support.function.builtin" "#a5aeb4")
+              (rule "support.type" "#a5aeb4")
+              (rule "support.type.builtin" "#a5aeb4")
+              (rule "support.variable.property" "#aeaeae")
 
-              { scope = "variable.language"; settings.foreground = "#a5aeb4"; }
-              { scope = "variable.parameter"; settings.foreground = "#aeaeae"; }
-              { scope = "variable.function"; settings.foreground = "#9fa5a9"; }
-              { scope = "variable.other.property"; settings.foreground = "#aeaeae"; }
-              { scope = "variable.other.member"; settings.foreground = "#aeaeae"; }
+              (rule "variable.language" "#a5aeb4")
+              (rule "variable.parameter" "#aeaeae")
+              (rule "variable.function" "#9fa5a9")
+              (rule "variable.other.property" "#aeaeae")
+              (rule "variable.other.member" "#aeaeae")
 
-              { scope = "punctuation"; settings.foreground = "#7f7f7f"; }
-              { scope = "meta"; settings.foreground = "#aeaeae"; }
-              { scope = "namespace"; settings.foreground = "#aeaeae"; }
-              { scope = "preprocessor"; settings.foreground = "#a5aeb4"; }
-              { scope = "meta.preprocessor"; settings.foreground = "#a5aeb4"; }
+              (rule "punctuation" "#7f7f7f")
+              (rule "meta" "#aeaeae")
+              (rule "namespace" "#aeaeae")
+              (rule "preprocessor" "#a5aeb4")
+              (rule "meta.preprocessor" "#a5aeb4")
 
-              { scope = "markup.heading"; settings.foreground = "#9fa5a9"; }
-              { scope = "markup.bold"; settings.foreground = "#9fa5a9"; }
-              { scope = "markup.italic"; settings.foreground = "#c9c2b4"; }
-              { scope = "markup.list"; settings.foreground = "#d87c4a"; }
-              { scope = "markup.quote"; settings.foreground = "#798186"; }
-              { scope = "markup.link"; settings.foreground = "#798186"; }
-              { scope = "markup.underline.link"; settings.foreground = "#798186"; }
-              { scope = "markup.raw"; settings.foreground = "#c9c2b4"; }
+              (rule "markup.heading" "#9fa5a9")
+              (rule "markup.bold" "#9fa5a9")
+              (rule "markup.italic" "#c9c2b4")
+              (rule "markup.list" "#d87c4a")
+              (rule "markup.quote" "#798186")
+              (rule "markup.link" "#798186")
+              (rule "markup.underline.link" "#798186")
+              (rule "markup.raw" "#c9c2b4")
 
-              { scope = "string.escape"; settings.foreground = "#d87c4a"; }
-              { scope = "string.regexp"; settings.foreground = "#c9c2b4"; }
-              { scope = "string.other.link"; settings.foreground = "#798186"; }
+              (rule "string.escape" "#d87c4a")
+              (rule "string.regexp" "#c9c2b4")
+              (rule "string.other.link" "#798186")
             ];
           };
         };
@@ -323,7 +303,6 @@ in
     nixfmt
     texlab
 
-    git
     gcc
     cargo
     rustc
@@ -332,38 +311,32 @@ in
     ripgrep
     fd
 
-    # Runtimes / language tooling not covered by the LSPs above
     python3
     uv
     nodejs_22
     typescript
     eslint
 
-    # Rust toolchain extras (cargo fmt / cargo clippy)
     rustfmt
     clippy
 
-    # C/C++ debuggers and build backend. The clang compiler itself is left
-    # out: its wrapper ships bin/ld.gold, which collides with gcc's in the
-    # Home Manager buildEnv. Use `clang` from a project devShell when needed;
+    # clang itself is left out: its wrapper ships bin/ld.gold, which collides
+    # with gcc's in the Home Manager buildEnv. Use clang from a devShell instead;
     # clangd/clang-format still come from clang-tools above.
     gdb
     lldb
     ninja
 
-    # Git quality of life
     delta
     git-lfs
 
-    # Shell / config scripting: jq for hyprctl -j, shellcheck for the
-    # hand-written scripts, stylua for the Lua config
+    # jq for hyprctl -j, shellcheck for hand-written scripts, stylua for Lua config
     jq
     yq-go
     shellcheck
     shfmt
     stylua
 
-    # General dev utilities
     just
     hyperfine
     wget
@@ -372,23 +345,21 @@ in
     ncdu
     openssl
 
-    # CI / container tooling
     act
     hadolint
 
-    # JVM build tools (the JDK itself is in apps.nix)
+    # JDK itself is in apps.nix
     gradle
     maven
 
-    # Nix workflow: comma + nix-index for one-off runs, nix-tree for
-    # closure sizes, statix/deadnix for linting this repo
+    # comma + nix-index for one-off runs, nix-tree for closure sizes,
+    # statix/deadnix for linting this repo
     comma
     nix-index
     nix-tree
     statix
     deadnix
 
-    # Go extras (go/gopls are above)
     gotools
     golangci-lint
   ];
@@ -412,19 +383,5 @@ in
       cp -L "$settings" "$settings.tmp" && mv "$settings.tmp" "$settings" && chmod u+w "$settings"
     fi
     rm -f "$HOME/.config/VSCodium/User/settings.json.backup"
-  '';
-
-  # Zed downloads some language servers as generic dynamically linked
-  # binaries that NixOS cannot exec; repoint them at the Nix loader.
-  home.activation.patchZedLanguageServers = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    for server in $HOME/.local/share/zed/languages/*/*; do
-      [ -f "$server" ] || continue
-      if [ "$(${pkgs.patchelf}/bin/patchelf --print-interpreter "$server" 2>/dev/null)" = "/lib64/ld-linux-x86-64.so.2" ]; then
-        ${pkgs.patchelf}/bin/patchelf \
-          --set-interpreter ${pkgs.glibc}/lib/ld-linux-x86-64.so.2 \
-          --add-rpath ${lib.makeLibraryPath [ pkgs.openssl pkgs.gcc.cc.lib pkgs.glibc ]} \
-          "$server"
-      fi
-    done
   '';
 }
