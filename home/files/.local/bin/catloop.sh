@@ -6,7 +6,7 @@ set -euo pipefail
 AWAKE_FRAMES=(A B C D E)
 SLEEP_FRAMES=(G H I J K L M N)
 SLEEP_AFTER=4      # idle awake cycles before the cat falls asleep
-IDLE_PERMILLE=20   # below 2% CPU counts as idle
+IDLE_PERMILLE=50   # below 5% CPU counts as idle
 ASLEEP_FRAME=2     # seconds per frame while asleep
 
 # `read -t` on a pipe that never delivers data is a sleep without forking.
