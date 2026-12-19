@@ -43,8 +43,7 @@ let
     pidof hyprlock >/dev/null 2>&1 || exec ${pkgs.hyprlock}/bin/hyprlock "$@"
   '';
 
-  # Lock after 5 min idle, screen off after 10. The Lua config only accepts
-  # hl.dsp.* dispatches, so plain `hyprctl dispatch dpms off` fails.
+  # The Lua config rejects plain `hyprctl dispatch dpms off`.
   dpms = state: "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({action = \"${state}\"})'";
 
   # swayidle -w holds sleep until before-sleep exits, but hyprlock only exits

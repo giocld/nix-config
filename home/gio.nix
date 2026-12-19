@@ -60,7 +60,6 @@
     gh.enable = true;
   };
 
-  # Restart changed user services on switch.
   systemd.user.startServices = true;
 
   services.gnome-keyring.enable = true;

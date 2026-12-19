@@ -13,8 +13,7 @@ in
   ];
 
   boot = {
-    # s2idle resume froze on 6.18 LTS and works on 7.x: Krackan Point (Ryzen
-    # AI 300) amdgpu fixes land in mainline first. Lid suspend depends on this.
+    # s2idle resume freezes on 6.18 LTS; lid suspend relies on 7.x.
     kernelPackages = pkgs.linuxPackages_latest;
 
     loader = {
@@ -249,7 +248,6 @@ in
         };
         cpu = {
           governor = ifGovernor "powersave";
-          # Balanced leans to efficiency on battery.
           energy-performance-preference = {
             "if".all = [
               "?discharging"
@@ -283,9 +281,8 @@ in
 
   systemd.services.watt.environment.WATT_CONFIG = "/etc/watt.toml";
 
-  # Start Suwayomi (~600M of JVM) on the first WebUI request instead of at boot,
-  # and stop it after 15 idle minutes. An open WebUI tab keeps it alive, but
-  # scheduled library updates only run while it is up.
+  # Suwayomi starts on the first WebUI request and stops after 15 idle minutes,
+  # so scheduled library updates only run while it is up.
   systemd.sockets.suwayomi-proxy = {
     wantedBy = [ "sockets.target" ];
     listenStreams = [ "127.0.0.1:8080" ];
@@ -319,8 +316,7 @@ in
     fwupd.enable = true;
     gvfs.enable = true;
 
-    # Suwayomi manga server, WebUI at http://localhost:8080 (socket-activated,
-    # see below). The server itself listens on 8081.
+    # WebUI at http://localhost:8080 via the socket proxy below.
     suwayomi-server = {
       enable = true;
       settings.server = {

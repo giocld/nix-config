@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Waybar cat: runs faster with CPU load, falls asleep when idle. Pure bash
-# builtins (no forks), and while asleep it wakes only every 2s so the CPU
-# can stay in deep idle.
+# Waybar cat: speed follows CPU load, sleeps when idle. Builtins only (no
+# forks), and slow frames while asleep so the CPU can stay in deep idle.
 set -euo pipefail
 
 AWAKE_FRAMES=(A B C D E)
@@ -15,7 +14,6 @@ exec {sleep_fd}<> <(:)
 nap() { read -rt "$1" -u "$sleep_fd" || true; }
 
 prev_active=0 prev_total=0
-# Sets $util: CPU use in per-mille since the previous call.
 sample_cpu() {
   local _ user nice sys idle active total
   read -r _ user nice sys idle _ </proc/stat
@@ -33,7 +31,6 @@ idle_cycles=0
 
 while true; do
   if ((idle_cycles >= SLEEP_AFTER)); then
-    # Asleep: slow frames, wake as soon as there is load.
     for frame in "${SLEEP_FRAMES[@]}"; do
       echo "$frame"
       nap "$ASLEEP_FRAME"
@@ -46,7 +43,6 @@ while true; do
     continue
   fi
 
-  # Awake: 0.22s per frame when idle, down to 0.12s at full load.
   sample_cpu
   printf -v speed '0.%03d' $((220 - util / 10))
   if ((util < IDLE_PERMILLE)); then
