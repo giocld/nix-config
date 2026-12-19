@@ -52,8 +52,6 @@ in
       enable = true;
 
       discord.electron.enable = false;
-      # Stylix's nixcord target still reads this legacy option.
-      discord.equicord.enable = false;
 
       vesktop.enable = true;
 
