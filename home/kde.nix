@@ -3,7 +3,6 @@
 {
   config,
   lib,
-  pkgs,
   assets,
   inputs,
   ...
@@ -97,161 +96,6 @@ let
       inactiveForeground = rgb "base05";
     })
   ];
-
-  panelPreset =
-    (builtins.fromJSON (builtins.readFile ./kde/panel-colorizer-dock.json)).globalSettings;
-
-  mkGlassPanel =
-    color: alpha: radius:
-    lib.recursiveUpdate panelPreset {
-      panel.normal = {
-        enabled = true;
-        blurBehind = true;
-
-        backgroundColor = {
-          enabled = true;
-          sourceType = 0;
-          custom = color;
-          alpha = alpha;
-        };
-
-        radius.enabled = true;
-        radius.corner = {
-          topLeft = radius;
-          topRight = radius;
-          bottomRight = radius;
-          bottomLeft = radius;
-        };
-
-        margin.enabled = true;
-        margin.side = {
-          left = 4;
-          right = 4;
-          top = 4;
-          bottom = 4;
-        };
-
-        padding.enabled = true;
-        padding.side = {
-          left = 2;
-          right = 2;
-          top = 2;
-          bottom = 2;
-        };
-
-        border.enabled = true;
-        border.width = 1;
-        border.color.alpha = 0.3;
-
-        shadow.background.enabled = true;
-        shadow.background.size = 14;
-        shadow.background.color.alpha = 0.35;
-      };
-
-      widgets.normal.foregroundColor = {
-        enabled = true;
-        alpha = 1;
-        systemColor = "textColor";
-        systemColorSet = "View";
-      };
-
-      nativePanel.background = {
-        enabled = true;
-        opacity = 0;
-        shadow = false;
-      };
-    };
-
-  # Light glass overlay for the top panel (Utterly-Round layout).
-  topGlass = {
-    plasmaPanelColorizer = {
-      general = {
-        enable = true;
-        hideWidget = true;
-      };
-
-      panelBackground = {
-        originalBackground = {
-          hide = true;
-          opacity = 0;
-        };
-
-        customBackground = {
-          enable = true;
-          colorSource = "custom";
-          customColor = colors.withHashtag.base04;
-          opacity = 0.5;
-          radius = 40;
-
-          outline = {
-            colorSource = "system";
-            system = {
-              color = "text";
-              colorSet = "view";
-            };
-            opacity = 0.3;
-            width = 1;
-          };
-
-          shadow = {
-            color = "#000000";
-            size = 12;
-            horizontalOffset = 0;
-            verticalOffset = 1;
-          };
-        };
-      };
-
-      layout = {
-        enable = true;
-        backgroundMargin = {
-          vertical = 4;
-          horizontal = 4;
-          spacing = 2;
-        };
-      };
-
-      textAndIcons = {
-        enable = true;
-        colors = {
-          source = "system";
-          system = {
-            color = "text";
-            colorSet = "view";
-          };
-          opacity = 1;
-        };
-      };
-    };
-  };
-
-  colorizerWidget = settings: {
-    plasmaPanelColorizer = {
-      general = {
-        enable = true;
-        hideWidget = true;
-      };
-
-      settings.General = {
-        isEnabled = true;
-        hideWidget = true;
-        lastPreset = "Liquid Glass";
-        globalSettings = builtins.toJSON settings;
-      };
-    };
-  };
-
-  # The glass tint needs a dark backdrop, so darken the wallpaper instead of
-  # swapping it.
-  darkWallpaper =
-    pkgs.runCommand "solitude-darkened.png"
-      {
-        nativeBuildInputs = [ pkgs.imagemagick ];
-      }
-      ''
-        magick ${assets.solitude} -fill '#0e1012' -colorize 45% $out
-      '';
-
 in
 {
   imports = [ inputs.plasma-manager.homeModules.plasma-manager ];
@@ -375,26 +219,20 @@ in
 
     # No idle suspend, display blank or dim, and no auto-lock: the machine
     # does not resume reliably from s2idle.
-    powerdevil = {
-      AC = {
-        autoSuspend.action = "nothing";
-        turnOffDisplay.idleTimeout = "never";
-        dimDisplay.enable = false;
-        whenLaptopLidClosed = "doNothing";
+    powerdevil =
+      let
+        noSleep = {
+          autoSuspend.action = "nothing";
+          turnOffDisplay.idleTimeout = "never";
+          dimDisplay.enable = false;
+          whenLaptopLidClosed = "doNothing";
+        };
+      in
+      {
+        AC = noSleep;
+        battery = noSleep;
+        lowBattery = noSleep;
       };
-      battery = {
-        autoSuspend.action = "nothing";
-        turnOffDisplay.idleTimeout = "never";
-        dimDisplay.enable = false;
-        whenLaptopLidClosed = "doNothing";
-      };
-      lowBattery = {
-        autoSuspend.action = "nothing";
-        turnOffDisplay.idleTimeout = "never";
-        dimDisplay.enable = false;
-        whenLaptopLidClosed = "doNothing";
-      };
-    };
 
     kscreenlocker = {
       autoLock = false;
@@ -519,6 +357,5 @@ in
     panels = [ ];
 
     desktop.widgets = null;
-
   };
 }
