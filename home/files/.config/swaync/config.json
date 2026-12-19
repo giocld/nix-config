@@ -29,7 +29,7 @@
   "fit-to-screen": false,
   "relative-timestamps": true,
   "keyboard-shortcuts": true,
-  "image-visibility": "when-available",
+  "image-visibility": "never",
   "transition-time": 200,
   "hide-on-clear": false,
   "hide-on-action": true,
