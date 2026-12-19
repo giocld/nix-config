@@ -46,12 +46,24 @@ let
   # Lock after 5 min idle, screen off after 10. The Lua config only accepts
   # hl.dsp.* dispatches, so plain `hyprctl dispatch dpms off` fails.
   dpms = state: "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms({action = \"${state}\"})'";
+
+  # swayidle -w holds sleep until before-sleep exits, but hyprlock only exits
+  # on unlock; so start it detached and hold sleep just until it is up.
+  lock-for-sleep = pkgs.writeShellScript "lock-for-sleep" ''
+    ${pkgs.util-linux}/bin/setsid -f ${lock}/bin/lock
+    for _ in $(seq 1 20); do
+      ${pkgs.procps}/bin/pidof hyprlock >/dev/null && break
+      sleep 0.1
+    done
+    sleep 0.5
+  '';
+
   idle = pkgs.writeShellScript "idle" ''
     exec ${pkgs.swayidle}/bin/swayidle -w \
       timeout 300 ${lock}/bin/lock \
       timeout 600 ${lib.escapeShellArg (dpms "off")} \
       resume ${lib.escapeShellArg (dpms "on")} \
-      before-sleep ${lock}/bin/lock \
+      before-sleep ${lock-for-sleep} \
       lock ${lock}/bin/lock \
       after-resume ${lib.escapeShellArg "${dpms "off"}; sleep 1; ${dpms "on"}"}
   '';
