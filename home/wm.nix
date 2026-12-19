@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  username,
   terminal,
   pkgs,
   inputs,
@@ -10,6 +9,15 @@
 
 let
   colors = config.lib.stylix.colors.withHashtag;
+
+  lua = lib.generators.mkLuaInline;
+  bind = key: action: { _args = [ key (lua action) ]; };
+  exec = key: cmd: bind key ''hl.dsp.exec_cmd("${cmd}")'';
+  mouseBind = key: action: { _args = [ key (lua action) { mouse = true; } ]; };
+  script = name: {
+    source = ./files/.local/bin/${name};
+    executable = true;
+  };
 
   # SUPER + ALT + T: toggle the IdeaPad touchscreen; the pen is unaffected.
   # Hyprland 0.56 with Lua config rejects `hyprctl keyword`, so use `hl.device`.
@@ -58,7 +66,7 @@ let
     export GI_TYPELIB_PATH="${giTypelibPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
     export XDG_DATA_DIRS="${pkgs.gtk4}/share:${pkgs.adwaita-icon-theme}/share:${pkgs.gsettings-desktop-schemas}/share''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
     export GDK_BACKEND="''${GDK_BACKEND:-wayland}"
-    exec ${pythonWithGtk}/bin/python3 /home/${username}/.local/share/ai-usage/panel.py "$@"
+    exec ${pythonWithGtk}/bin/python3 ${config.home.homeDirectory}/.local/share/ai-usage/panel.py "$@"
   '';
 
 in
@@ -86,29 +94,17 @@ in
   ];
 
   # Cat animation for waybar (sits next to the clock); colored base06 via CSS.
-  home.file.".local/bin/catloop.sh" = {
-    source = ./files/.local/bin/catloop.sh;
-    executable = true;
-  };
+  home.file.".local/bin/catloop.sh" = script "catloop.sh";
 
   # Power plan picker (fuzzel dmenu, watt's net.hadess.PowerProfiles on D-Bus);
   # opened by clicking the waybar battery module.
-  home.file.".local/bin/power-menu" = {
-    source = ./files/.local/bin/power-menu;
-    executable = true;
-  };
+  home.file.".local/bin/power-menu" = script "power-menu";
 
   # Keyboard layout picker (anyrun stdin plugin); clicked from the waybar language module.
-  home.file.".local/bin/layout-menu" = {
-    source = ./files/.local/bin/layout-menu;
-    executable = true;
-  };
+  home.file.".local/bin/layout-menu" = script "layout-menu";
 
   # Wi-Fi picker (anyrun stdin plugin); clicked from the waybar wifi module.
-  home.file.".local/bin/wifi-menu" = {
-    source = ./files/.local/bin/wifi-menu;
-    executable = true;
-  };
+  home.file.".local/bin/wifi-menu" = script "wifi-menu";
 
   # Waycat font: maps catloop.sh letters to cat frames; the cat renders nothing without it.
   home.file.".local/share/fonts/Waycat.ttf" = {
@@ -116,10 +112,7 @@ in
   };
 
   # AI provider usage: waybar module fetcher + GTK popup panel.
-  home.file.".local/bin/ai-usage" = {
-    source = ./files/.local/bin/ai-usage;
-    executable = true;
-  };
+  home.file.".local/bin/ai-usage" = script "ai-usage";
   home.file.".local/bin/ai-usage-panel" = {
     source = "${ai-usage-panel}/bin/ai-usage-panel";
     executable = true;
@@ -127,8 +120,6 @@ in
   home.file.".local/share/ai-usage/panel.py" = {
     source = ./files/.local/share/ai-usage/panel.py;
   };
-
-  # Hyprstellar's hyprlock theme, recoloured to the Solitude palette
 
   home.file.".config/hypr/hyprlock/battery.sh" = {
     source = ./files/.config/hypr/hyprlock/battery.sh;
@@ -154,32 +145,29 @@ in
       # The Hyprstellar CSS expects pywal's @foreground/@colorN names; feed it
       # the Stylix (Solitude) palette instead.
       style =
-        let
-          c = config.lib.stylix.colors.withHashtag;
-        in
         ''
-          @define-color foreground ${c.base05};
-          @define-color background ${c.base00};
-          @define-color cursor ${c.base05};
-          @define-color color0 ${c.base00};
-          @define-color color1 ${c.base01};
-          @define-color color2 ${c.base09};
-          @define-color color3 ${c.base0A};
-          @define-color color4 ${c.base0D};
-          @define-color color5 ${c.base04};
-          @define-color color6 ${c.base0C};
-          @define-color color7 ${c.base05};
-          @define-color color8 ${c.base03};
-          @define-color color9 ${c.base08};
-          @define-color color10 ${c.base0B};
-          @define-color color11 ${c.base0A};
-          @define-color color12 ${c.base0D};
-          @define-color color13 ${c.base0D};
-          @define-color color14 ${c.base0C};
-          @define-color color15 ${c.base07};
+          @define-color foreground ${colors.base05};
+          @define-color background ${colors.base00};
+          @define-color cursor ${colors.base05};
+          @define-color color0 ${colors.base00};
+          @define-color color1 ${colors.base01};
+          @define-color color2 ${colors.base09};
+          @define-color color3 ${colors.base0A};
+          @define-color color4 ${colors.base0D};
+          @define-color color5 ${colors.base04};
+          @define-color color6 ${colors.base0C};
+          @define-color color7 ${colors.base05};
+          @define-color color8 ${colors.base03};
+          @define-color color9 ${colors.base08};
+          @define-color color10 ${colors.base0B};
+          @define-color color11 ${colors.base0A};
+          @define-color color12 ${colors.base0D};
+          @define-color color13 ${colors.base0D};
+          @define-color color14 ${colors.base0C};
+          @define-color color15 ${colors.base07};
         ''
         # The raw Stylix palette by name, for the restyled panel and popups.
-        + lib.concatMapStrings (n: "@define-color ${n} ${c.${n}};\n") [
+        + lib.concatMapStrings (n: "@define-color ${n} ${colors.${n}};\n") [
           "base00" "base01" "base02" "base03" "base04" "base05" "base06" "base07"
           "base08" "base09" "base0A" "base0B" "base0C" "base0D" "base0E" "base0F"
         ]
@@ -324,7 +312,7 @@ in
         # break waybar's layout-event parsing.
         "hyprland/language" = {
           keyboard-name = "at-translated-set-2-keyboard";
-          on-click = "/home/${username}/.local/bin/layout-menu";
+          on-click = "${config.home.homeDirectory}/.local/bin/layout-menu";
         };
 
         clock = {
@@ -342,12 +330,12 @@ in
 
         # Claude / OpenCode Go / Mistral usage; click opens the panel.
         "custom/ai-usage" = {
-          exec = "/home/${username}/.local/bin/ai-usage bar";
+          exec = "${config.home.homeDirectory}/.local/bin/ai-usage bar";
           return-type = "json";
           interval = 60;
           format = "{}";
           tooltip = true;
-          on-click = "/home/${username}/.local/bin/ai-usage-panel --toggle";
+          on-click = "${config.home.homeDirectory}/.local/bin/ai-usage-panel --toggle";
         };
 
         # Nerd Font glyphs, from the same family as the bar text.
@@ -358,15 +346,15 @@ in
           format-disconnected = "wifi off";
           format-wifi = " {signalStrength}%";
           tooltip-format = "{essid}";
-          on-click = "/home/${username}/.local/bin/wifi-menu";
+          on-click = "${config.home.homeDirectory}/.local/bin/wifi-menu";
         };
 
         pulseaudio = {
           format = "{icon} {volume}%";
           format-icons = [ "" "" "" ];
           format-muted = " muted";
-          on-click = "exec ~/.local/bin/audio-menu input";
-          on-click-right = "exec ~/.local/bin/audio-menu output";
+          on-click = "${config.home.homeDirectory}/.local/bin/audio-menu input";
+          on-click-right = "${config.home.homeDirectory}/.local/bin/audio-menu output";
           on-click-middle = "exec swayosd-client --output-volume=mute-toggle";
         };
 
@@ -376,7 +364,7 @@ in
           format-icons = [ "" "" "" "" "" ];
           format-time = "{H}h{M}m";
           tooltip-format = "{time}\\nClick to pick power plan";
-          on-click = "exec ~/.local/bin/power-menu";
+          on-click = "${config.home.homeDirectory}/.local/bin/power-menu";
         };
       };
 
@@ -518,8 +506,6 @@ in
         plugin = {
           hyprgrass = {
             sensitivity = 4.0;
-
-            # This hyprgrass dropped resize_on_border_long_press; do not set it.
           };
         };
 
@@ -571,12 +557,9 @@ in
           gaps_in = 1;
           gaps_out = 1;
           layout = "dwindle";
-
-          # Inactive border color comes from stylix (base03); not set here.
         };
 
         group = {
-
           groupbar = {
             # Use the rice font; the default tab font was too small to read.
             font_family = "OpenMono Nerd";
@@ -710,7 +693,7 @@ in
             kind = "longpress";
             fingers = 1;
           };
-          action = lib.generators.mkLuaInline "hl.dsp.window.drag()";
+          action = lua "hl.dsp.window.drag()";
           mouse = true;
         }
 
@@ -720,7 +703,7 @@ in
             kind = "longpress";
             fingers = 2;
           };
-          action = lib.generators.mkLuaInline "hl.dsp.window.resize()";
+          action = lua "hl.dsp.window.resize()";
           mouse = true;
         }
 
@@ -731,7 +714,7 @@ in
             origin = "down";
             direction = "up";
           };
-          action = lib.generators.mkLuaInline "function() hl.plugin.overview.toggle() end";
+          action = lua "function() hl.plugin.overview.toggle() end";
         }
 
         # Three-finger tap: toggle fullscreen (video on a convertible).
@@ -740,7 +723,7 @@ in
             kind = "tap";
             fingers = 3;
           };
-          action = lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
+          action = lua ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
         }
 
         # Four-finger tap: kill the focused window.
@@ -749,7 +732,7 @@ in
             kind = "tap";
             fingers = 4;
           };
-          action = lib.generators.mkLuaInline "hl.dsp.window.kill()";
+          action = lua "hl.dsp.window.kill()";
         }
 
         # Two-finger pinch out: toggle fullscreen.
@@ -759,7 +742,7 @@ in
             fingers = 2;
             direction = "pinchout";
           };
-          action = lib.generators.mkLuaInline ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
+          action = lua ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
         }
       ];
 
@@ -767,22 +750,14 @@ in
         {
           _args = [
             "hyprland.start"
-            (lib.generators.mkLuaInline ''
+            (lua ''
               function()
-                -- Activate the systemd user session. Without this
-                -- graphical-session.target never comes up, so anything bound
-                -- to it stays dead: xdg-desktop-portal (which additionally has
-                -- Requisite=graphical-session.target, hence "Could not
-                -- activate remote peer" errors), gvfs, gnome-keyring, and the
-                -- hyprpaper/swayosd/cliphist services.
+                -- Start the fake graphical-session target; without it the real target never comes up.
                 hl.exec_cmd("systemctl --user start nixos-fake-graphical-session.target")
                 hl.exec_cmd("waybar")
                 hl.exec_cmd("swayidle -w before-sleep 'lock' lock 'lock' after-resume 'hyprctl dispatch dpms off; sleep 1; hyprctl dispatch dpms on'")
                 hl.exec_cmd("blueman-applet")
-                -- hyprpaper, swayosd and the two cliphist watchers start as
-                -- systemd user services via graphical-session.target instead
-                -- of exec_cmd (same commands, but proper stop/restart/logs and
-                -- no double instances).
+                -- hyprpaper, swayosd and cliphist run as systemd services via graphical-session.target.
               end
             '')
           ];
@@ -791,597 +766,121 @@ in
 
       bind = [
         # workspace overview (Hyprspace)
-        {
-          _args = [
-            "SUPER + grave"
-            (lib.generators.mkLuaInline "function() hl.plugin.overview.toggle() end")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + RETURN"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("kitty")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SPACE"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("anyrun")'')
-          ];
-        }
+        (bind "SUPER + grave" "function() hl.plugin.overview.toggle() end")
+        (exec "SUPER + RETURN" "kitty")
+        (exec "SUPER + SPACE" "anyrun")
 
         # cycle keyboard layouts (us <-> gr, see kb_layout above)
-        {
-          _args = [
-            "SUPER + SHIFT + SPACE"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("hyprctl switchxkblayout all next")'')
-          ];
-        }
+        (exec "SUPER + SHIFT + SPACE" "hyprctl switchxkblayout all next")
 
-        {
-          _args = [
-            "SUPER + W"
-            # close lets the app save or hide (Crypt); kill lost Crypt's state.
-            (lib.generators.mkLuaInline "hl.dsp.window.close()")
-          ];
-        }
+        # close lets the app save or hide (Crypt); kill lost Crypt's state.
+        (bind "SUPER + W" "hl.dsp.window.close()")
+        (exec "SUPER + E" "thunar")
 
-        {
-          _args = [
-            "SUPER + E"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("thunar")'')
-          ];
-        }
+        (exec "SUPER + ALT + T" "touch-toggle")
+        (exec "SUPER + B" "helium")
+        (exec "SUPER + SHIFT + B" "librewolf")
+        (bind "SUPER + CTRL + SHIFT + W" "hl.dsp.exit()")
+        (exec "SUPER + SHIFT + V" "protonvpn-app")
 
-        # SUPER + ALT + T: toggle touchscreen
-        {
-          _args = [
-            "SUPER + ALT + T"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("touch-toggle")'')
-          ];
-        }
+        (bind "SUPER + H" ''hl.dsp.focus({ direction = "left" })'')
+        (bind "SUPER + J" ''hl.dsp.focus({ direction = "down" })'')
+        (bind "SUPER + K" ''hl.dsp.focus({ direction = "up" })'')
+        (bind "SUPER + L" ''hl.dsp.focus({ direction = "right" })'')
 
-        {
-          _args = [
-            "SUPER + B"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("helium")'')
-          ];
-        }
-        {
-          _args = [
-            "SUPER + SHIFT + B"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("librewolf")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + SHIFT + W"
-            (lib.generators.mkLuaInline "hl.dsp.exit()")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + V"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("protonvpn-app")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + H"
-            (lib.generators.mkLuaInline ''hl.dsp.focus({direction ="left"})'')
-          ];
-        }
-        {
-          _args = [
-            "SUPER + J"
-            (lib.generators.mkLuaInline ''hl.dsp.focus({direction ="up"})'')
-          ];
-        }
-        {
-          _args = [
-            "SUPER + K"
-            (lib.generators.mkLuaInline ''hl.dsp.focus({direction = "down"})'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + L"
-            (lib.generators.mkLuaInline ''hl.dsp.focus({direction ="right"})'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + H"
-            (lib.generators.mkLuaInline ''hl.dsp.window.move({direction ="left"})'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + J"
-            (lib.generators.mkLuaInline ''hl.dsp.window.move({direction ="down"})'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + L"
-            (lib.generators.mkLuaInline ''hl.dsp.window.move({direction ="right"})'')
-          ];
-        }
+        (bind "SUPER + SHIFT + H" ''hl.dsp.window.move({ direction = "left" })'')
+        (bind "SUPER + SHIFT + J" ''hl.dsp.window.move({ direction = "down" })'')
+        (bind "SUPER + SHIFT + K" ''hl.dsp.window.move({ direction = "up" })'')
+        (bind "SUPER + SHIFT + L" ''hl.dsp.window.move({ direction = "right" })'')
 
         # screenshots
-        {
-          _args = [
-            "SUPER + S"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("grimblast copy screen")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + S"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("grimblast save screen")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + S"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("grimblast copy area")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + SHIFT + S"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("grimblast save area")'')
-          ];
-        }
+        (exec "SUPER + S" "grimblast copy screen")
+        (exec "SUPER + CTRL + S" "grimblast save screen")
+        (exec "SUPER + SHIFT + S" "grimblast copy area")
+        (exec "SUPER + CTRL + SHIFT + S" "grimblast save area")
 
         # lock screen (hyprlock)
-        {
-          _args = [
-            "SUPER + CTRL + L"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("lock")'')
-          ];
-        }
+        (exec "SUPER + CTRL + L" "lock")
 
         # clipboard history: wipe (SHIFT) / pick with anyrun's stdin plugin
-        {
-          _args = [
-            "SUPER + SHIFT + C"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("cliphist wipe")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + C"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("clip-picker")'')
-          ];
-        }
+        (exec "SUPER + SHIFT + C" "cliphist wipe")
+        (exec "SUPER + C" "clip-picker")
 
         # media keys
-        {
-          _args = [
-            "XF86MonBrightnessDown"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swayosd-client --brightness=lower")'')
-          ];
-        }
-
-        {
-          _args = [
-            "XF86MonBrightnessUp"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swayosd-client --brightness=raise")'')
-          ];
-        }
-
-        {
-          _args = [
-            "XF86AudioLowerVolume"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swayosd-client --output-volume=lower")'')
-          ];
-        }
-
-        {
-          _args = [
-            "XF86AudioRaiseVolume"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swayosd-client --output-volume=raise")'')
-          ];
-        }
-
-        {
-          _args = [
-            "XF86AudioMute"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swayosd-client --output-volume=mute-toggle")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + P"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("hyprpicker -al")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + F"
-            (lib.generators.mkLuaInline "hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = \"toggle\"})")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + F"
-            (lib.generators.mkLuaInline "hl.dsp.window.fullscreen_state({internal = 2, client = 2, action = \"toggle\"})")
-          ];
-        }
+        (exec "XF86MonBrightnessDown" "swayosd-client --brightness=lower")
+        (exec "XF86MonBrightnessUp" "swayosd-client --brightness=raise")
+        (exec "XF86AudioLowerVolume" "swayosd-client --output-volume=lower")
+        (exec "XF86AudioRaiseVolume" "swayosd-client --output-volume=raise")
+        (exec "XF86AudioMute" "swayosd-client --output-volume=mute-toggle")
+        (exec "SUPER + P" "hyprpicker -al")
+        (bind "SUPER + F" ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'')
+        (bind "SUPER + SHIFT + F" ''hl.dsp.window.fullscreen_state({internal = 2, client = 2, action = "toggle"})'')
 
         # groups (native hyprland, shown as tabs)
-        {
-          _args = [
-            "SUPER + SHIFT + T"
-            (lib.generators.mkLuaInline "hl.dsp.group.toggle()")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + T"
-            (lib.generators.mkLuaInline "hl.dsp.group.next()")
-          ];
-        }
-
-        # focus / move between nodes
-        {
-          _args = [
-            "SUPER + left"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ direction = \"left\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + right"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ direction = \"right\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + up"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ direction = \"up\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + down"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ direction = \"down\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + left"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"left\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + right"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"right\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + up"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"up\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + down"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"down\" })")
-          ];
-        }
-
-        # move window between screens
-        {
-          _args = [
-            "SUPER + CTRL + SHIFT + left"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"left\" })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + SHIFT + right"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ direction = \"right\" })")
-          ];
-        }
+        (bind "SUPER + SHIFT + T" "hl.dsp.group.toggle()")
+        (bind "SUPER + T" "hl.dsp.group.next()")
+      ]
+      # focus / move between nodes
+      ++ map (dir: bind "SUPER + ${dir}" ''hl.dsp.focus({ direction = "${dir}" })'') [
+        "left"
+        "right"
+        "up"
+        "down"
+      ]
+      ++ map (
+        dir: bind "SUPER + SHIFT + ${dir}" ''hl.dsp.window.move({ direction = "${dir}" })''
+      ) [
+        "left"
+        "right"
+        "up"
+        "down"
+      ]
+      ++ [
+        # TODO: same as SUPER+SHIFT+arrow; meant to move to the adjacent monitor
+        (bind "SUPER + CTRL + SHIFT + left" ''hl.dsp.window.move({ direction = "left" })'')
+        (bind "SUPER + CTRL + SHIFT + right" ''hl.dsp.window.move({ direction = "right" })'')
 
         # resize window (no mouse)
-        {
-          _args = [
-            "SUPER + CTRL + left"
-            (lib.generators.mkLuaInline "hl.dsp.window.resize({ x = -40, y = 0, relative = true })")
-          ];
-        }
+        (bind "SUPER + CTRL + left" "hl.dsp.window.resize({ x = -40, y = 0, relative = true })")
+        (bind "SUPER + CTRL + right" "hl.dsp.window.resize({ x = 40, y = 0, relative = true })")
+        (bind "SUPER + CTRL + up" "hl.dsp.window.resize({ x = 0, y = -40, relative = true })")
+        (bind "SUPER + CTRL + down" "hl.dsp.window.resize({ x = 0, y = 40, relative = true })")
 
-        {
-          _args = [
-            "SUPER + CTRL + right"
-            (lib.generators.mkLuaInline "hl.dsp.window.resize({ x = 40, y = 0, relative = true })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + up"
-            (lib.generators.mkLuaInline "hl.dsp.window.resize({ x = 0, y = -40, relative = true })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + CTRL + down"
-            (lib.generators.mkLuaInline "hl.dsp.window.resize({ x = 0, y = 40, relative = true })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + O"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("kitty opencode")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + D"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("vesktop")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + N"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("kitty nvim")'')
-          ];
-        }
+        (exec "SUPER + O" "kitty opencode")
+        (exec "SUPER + D" "vesktop")
+        (exec "SUPER + N" "kitty nvim")
 
         # notification center (swaync); SUPER+N is already nvim
-        {
-          _args = [
-            "SUPER + SHIFT + N"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("swaync-client -t -sw")'')
-          ];
-        }
+        (exec "SUPER + SHIFT + N" "swaync-client -t -sw")
 
-        {
-          _args = [
-            "SUPER + V"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("codium")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + Z"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("zeditor --existing")'')
-          ];
-        }
-
-        {
-          _args = [
-            "ALT + S"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("$HOME/.local/share/spotify/spotify")'')
-          ];
-        }
-        {
-          _args = [
-            "SUPER + I"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("idea")'')
-          ];
-        }
+        (exec "SUPER + V" "codium")
+        (exec "SUPER + Z" "zeditor --existing")
+        (exec "ALT + S" "$HOME/.local/share/spotify/spotify")
+        (exec "SUPER + I" "idea")
 
         # tab navigation
-        {
-          _args = [
-            "SUPER + TAB"
-            (lib.generators.mkLuaInline "hl.dsp.group.prev()")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + TAB"
-            (lib.generators.mkLuaInline "hl.dsp.group.next()")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + M"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = \"empty\" })")
-          ];
-        }
-        {
-          _args = [
-            "SUPER + SHIFT + E"
-            (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("kitty yazi")'')
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 1"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 1 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 1"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 1, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 2"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 2 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 2"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 2, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 3"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 3 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 3"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 3, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 4"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 4 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 4"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 4, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 5"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 5 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 5"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 5, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 6"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 6 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 6"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 6, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 7"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 7 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 7"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 7, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 8"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 8 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 8"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 8, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 9"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 9 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 9"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 9, follow = false })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + 0"
-            (lib.generators.mkLuaInline "hl.dsp.focus({ workspace = 10 })")
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + SHIFT + 0"
-            (lib.generators.mkLuaInline "hl.dsp.window.move({ workspace = 10, follow = false })")
-          ];
-        }
-
+        (bind "SUPER + TAB" "hl.dsp.group.prev()")
+        (bind "SUPER + SHIFT + TAB" "hl.dsp.group.next()")
+        (bind "SUPER + M" ''hl.dsp.window.move({ workspace = "empty" })'')
+        (exec "SUPER + SHIFT + E" "kitty yazi")
+      ]
+      ++ builtins.concatLists (
+        builtins.genList (
+          i:
+          let
+            n = i + 1;
+            key = toString (lib.mod n 10);
+          in
+          [
+            (bind "SUPER + ${key}" "hl.dsp.focus({ workspace = ${toString n} })")
+            (bind "SUPER + SHIFT + ${key}" "hl.dsp.window.move({ workspace = ${toString n}, follow = false })")
+          ]
+        ) 10
+      )
+      ++ [
         # mouse binds
-        {
-          _args = [
-            "SUPER + mouse:272"
-            (lib.generators.mkLuaInline "hl.dsp.window.drag()")
-            { mouse = true; }
-          ];
-        }
-
-        {
-          _args = [
-            "SUPER + mouse:273"
-            (lib.generators.mkLuaInline "hl.dsp.window.resize()")
-            { mouse = true; }
-          ];
-        }
+        (mouseBind "SUPER + mouse:272" "hl.dsp.window.drag()")
+        (mouseBind "SUPER + mouse:273" "hl.dsp.window.resize()")
       ];
     };
   };
