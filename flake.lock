@@ -338,16 +338,17 @@
     "hyprgrass-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797689050,
-        "narHash": "sha256-3UdD2eTJ1Ou8y3bTjEccKFuKZtYxN0clAEZOKwE1i+k=",
+        "lastModified": 1797350757,
+        "narHash": "sha256-3saBa8Tl+vt8AzRh4gfLDgF7qguldoL88OL9SFC8CJk=",
         "owner": "horriblename",
         "repo": "hyprgrass",
-        "rev": "c1db51f63e4d1bbcacfedc85f92e043725c331a5",
+        "rev": "e405630d86be3bc9889f79a61f00411bb1070f6e",
         "type": "github"
       },
       "original": {
         "owner": "horriblename",
         "repo": "hyprgrass",
+        "rev": "e405630d86be3bc9889f79a61f00411bb1070f6e",
         "type": "github"
       }
     },

@@ -60,8 +60,10 @@
       url = "github:giocld/deltatune";
       flake = false;
     };
+    # main moved to the Hyprland 0.58 namespace layout; pin the last
+    # commit compatible with the Hyprland 0.57 API.
     hyprgrass-src = {
-      url = "github:horriblename/hyprgrass";
+      url = "github:horriblename/hyprgrass/e405630d86be3bc9889f79a61f00411bb1070f6e";
       flake = false;
     };
     hyprspace-src = {
