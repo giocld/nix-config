@@ -1,16 +1,8 @@
 {
   lib,
   rustPlatform,
-  fetchFromGitHub,
+  src,
 }:
-let
-  src = fetchFromGitHub {
-    owner = "giocld";
-    repo = "deltatune";
-    rev = "efcabad60b1cbf3dc55f31359db82a6e404355e1";
-    hash = "sha256-X91wlcGKj4ezzro7ERuYydWUeVP0HFVZcv/fgYZWB6I=";
-  };
-in
 rustPlatform.buildRustPackage {
   pname = "deltatune";
   version = "2.0.0";

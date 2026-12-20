@@ -1,6 +1,6 @@
 {
   lib,
-  fetchFromGitHub,
+  src,
   gcc14Stdenv,
   meson,
   ninja,
@@ -13,15 +13,10 @@
 
 gcc14Stdenv.mkDerivation {
   pname = "hyprgrass";
-  version = "0.8.2-unstable-2026-12-15";
+  version = "0.8.2-unstable-2026-12-19";
 
   # main, for the Hyprland 0.57 API.
-  src = fetchFromGitHub {
-    owner = "horriblename";
-    repo = "hyprgrass";
-    rev = "e405630d86be3bc9889f79a61f00411bb1070f6e";
-    hash = "sha256-3saBa8Tl+vt8AzRh4gfLDgF7qguldoL88OL9SFC8CJk=";
-  };
+  inherit src;
 
   # cmake only finds doctest, which meson requires even with tests off.
   dontUseCmakeConfigure = true;

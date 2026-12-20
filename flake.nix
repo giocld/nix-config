@@ -50,6 +50,40 @@
     # Dependency layer cached separately, so patching Crypt (pkgs/crypt.nix)
     # recompiles only its own crates.
     crane.url = "github:ipetkov/crane";
+
+    # Source-only inputs for custom packages; Dependabot bumps flake.lock.
+    crypt-src = {
+      url = "github:anomalyco/crypt";
+      flake = false;
+    };
+    deltatune-src = {
+      url = "github:giocld/deltatune";
+      flake = false;
+    };
+    hyprgrass-src = {
+      url = "github:horriblename/hyprgrass";
+      flake = false;
+    };
+    hyprspace-src = {
+      url = "github:KZDKM/Hyprspace";
+      flake = false;
+    };
+    iio-hyprland-src = {
+      url = "github:JeanSchoeller/iio-hyprland";
+      flake = false;
+    };
+    liquidglass-widgets-src = {
+      url = "github:jaxparrow07/liquidglass-kde-widgets";
+      flake = false;
+    };
+    pywalfox-native-src = {
+      url = "github:Frewacom/pywalfox-native";
+      flake = false;
+    };
+    sumac-icons-src = {
+      url = "github:doncsugar/sumac-theme";
+      flake = false;
+    };
   };
 
   outputs =

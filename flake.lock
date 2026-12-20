@@ -127,6 +127,38 @@
         "type": "github"
       }
     },
+    "crypt-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797370935,
+        "narHash": "sha256-OL93Rcjsqe2R+OL4jU+G0RwsSslpja5bTCfqGqs1lXc=",
+        "owner": "anomalyco",
+        "repo": "crypt",
+        "rev": "53897ebafe0a7e37fff9a5a34935b21b70464193",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "repo": "crypt",
+        "type": "github"
+      }
+    },
+    "deltatune-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797775381,
+        "narHash": "sha256-KEawBgXfDndR3T/CrvHth+Xs2Mjnujx+ZvD0lEPjfpM=",
+        "owner": "giocld",
+        "repo": "deltatune",
+        "rev": "a8506a8265498e17befbb971a49005cad161512a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "giocld",
+        "repo": "deltatune",
+        "type": "github"
+      }
+    },
     "fastpotify": {
       "inputs": {
         "nixpkgs": "nixpkgs",
@@ -303,6 +335,54 @@
         "type": "github"
       }
     },
+    "hyprgrass-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797689050,
+        "narHash": "sha256-3UdD2eTJ1Ou8y3bTjEccKFuKZtYxN0clAEZOKwE1i+k=",
+        "owner": "horriblename",
+        "repo": "hyprgrass",
+        "rev": "c1db51f63e4d1bbcacfedc85f92e043725c331a5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "horriblename",
+        "repo": "hyprgrass",
+        "type": "github"
+      }
+    },
+    "hyprspace-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793385646,
+        "narHash": "sha256-4b3RPW+fEP0HLFFnY3JnRgeAspgpWa1Cjzlq3UKmQLk=",
+        "owner": "KZDKM",
+        "repo": "Hyprspace",
+        "rev": "8345bf6f623d486ca3f87f416ccf1412416eef08",
+        "type": "github"
+      },
+      "original": {
+        "owner": "KZDKM",
+        "repo": "Hyprspace",
+        "type": "github"
+      }
+    },
+    "iio-hyprland-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795518106,
+        "narHash": "sha256-amV9FmlfdD4xHMekbt5AaE/FPkG0LNrdb+dzg6tUwSM=",
+        "owner": "JeanSchoeller",
+        "repo": "iio-hyprland",
+        "rev": "460a7b5aaa6db536e23bd2d8aa1dbae3b9f80566",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JeanSchoeller",
+        "repo": "iio-hyprland",
+        "type": "github"
+      }
+    },
     "kwin-effects-glass": {
       "inputs": {
         "nixpkgs": [
@@ -322,6 +402,22 @@
         "owner": "4v3ngR",
         "ref": "20261016-6.8.0-support",
         "repo": "kwin-effects-glass",
+        "type": "github"
+      }
+    },
+    "liquidglass-widgets-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796916152,
+        "narHash": "sha256-J73EytKN9b8LCqXFgRRnDzxsKxC1Z8YjAwZv3pSACfw=",
+        "owner": "jaxparrow07",
+        "repo": "liquidglass-kde-widgets",
+        "rev": "3d8e15cefabce15b8fe9d2799e79c33e91b5a5bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jaxparrow07",
+        "repo": "liquidglass-kde-widgets",
         "type": "github"
       }
     },
@@ -359,11 +455,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797668382,
-        "narHash": "sha256-TfF4l+Xq2QT734fiYTMIPjncjmOxGrsU6usjQCyMls8=",
+        "lastModified": 1797768797,
+        "narHash": "sha256-mN+ohIgnsEM655Uo4afP/AskICpUpSTx05+k+i6hnxA=",
         "owner": "kaylorben",
         "repo": "nixcord",
-        "rev": "03d1c8b2c6b3f2676ac0752744372b6a979a16b3",
+        "rev": "0f9955832533e93e2a883fa3154bfeb120ac5afd",
         "type": "github"
       },
       "original": {
@@ -478,18 +574,42 @@
         "type": "github"
       }
     },
+    "pywalfox-native-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777726009,
+        "narHash": "sha256-8qMDwK4TgMqtGVGUnH3hyoyVlR3cQv28i7O4de+iuqU=",
+        "owner": "Frewacom",
+        "repo": "pywalfox-native",
+        "rev": "2622afac5995c96cc4db71c1ff9311308642cdbb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Frewacom",
+        "repo": "pywalfox-native",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "anyrun": "anyrun",
         "crane": "crane",
+        "crypt-src": "crypt-src",
+        "deltatune-src": "deltatune-src",
         "fastpotify": "fastpotify",
         "glass-theme": "glass-theme",
         "home-manager": "home-manager",
+        "hyprgrass-src": "hyprgrass-src",
+        "hyprspace-src": "hyprspace-src",
+        "iio-hyprland-src": "iio-hyprland-src",
         "kwin-effects-glass": "kwin-effects-glass",
+        "liquidglass-widgets-src": "liquidglass-widgets-src",
         "nixcord": "nixcord",
         "nixpkgs": "nixpkgs_2",
         "plasma-manager": "plasma-manager",
-        "stylix": "stylix"
+        "pywalfox-native-src": "pywalfox-native-src",
+        "stylix": "stylix",
+        "sumac-icons-src": "sumac-icons-src"
       }
     },
     "rust-overlay": {
@@ -543,6 +663,22 @@
       "original": {
         "owner": "danth",
         "repo": "stylix",
+        "type": "github"
+      }
+    },
+    "sumac-icons-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1712198463,
+        "narHash": "sha256-v6iNN+O7c1V9/RHzM/4VgThkmlEnoBY6LUjvlgdro3k=",
+        "owner": "doncsugar",
+        "repo": "sumac-theme",
+        "rev": "2a7641866350a4ced2c96d8e8549584daf446051",
+        "type": "github"
+      },
+      "original": {
+        "owner": "doncsugar",
+        "repo": "sumac-theme",
         "type": "github"
       }
     },

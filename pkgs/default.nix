@@ -1,23 +1,30 @@
 # Local packages and nixpkgs fixes, applied as one overlay.
 inputs: final: prev: {
-  crypt = final.callPackage ./crypt.nix { craneLib = inputs.crane.mkLib final; };
-  deltatune = final.callPackage ./deltatune.nix { };
+  crypt = final.callPackage ./crypt.nix {
+    craneLib = inputs.crane.mkLib final;
+    src = inputs.crypt-src;
+  };
+  deltatune = final.callPackage ./deltatune.nix { src = inputs.deltatune-src; };
   helium = final.callPackage ./helium.nix { };
-  liquidglass-widgets = final.callPackage ./liquidglass-widgets.nix { };
+  liquidglass-widgets = final.callPackage ./liquidglass-widgets.nix {
+    src = inputs.liquidglass-widgets-src;
+  };
   magnitude = final.callPackage ./magnitude.nix { };
   opencode-desktop = final.callPackage ./opencode-desktop.nix { };
   panel-opacity = final.callPackage ./panel-opacity.nix { };
   pi = final.callPackage ./pi.nix { };
   pywalfox-extension = final.callPackage ./pywalfox-extension.nix { };
-  pywalfox-native = final.callPackage ./pywalfox-native.nix { };
+  pywalfox-native = final.callPackage ./pywalfox-native.nix {
+    src = inputs.pywalfox-native-src;
+  };
   serenity-emoji = final.callPackage ./serenity-emoji { };
-  sumac-icons = final.callPackage ./sumac-icons.nix { };
+  sumac-icons = final.callPackage ./sumac-icons.nix { src = inputs.sumac-icons-src; };
 
   # Needs Rust >= 1.95 (edition 2024); upstream's flake pins its own toolchain.
   fastpotify = inputs.fastpotify.packages.${final.stdenv.hostPlatform.system}.default;
 
-  Hyprspace = final.callPackage ./hyprspace.nix { };
-  hyprgrass = final.callPackage ./hyprgrass.nix { };
+  Hyprspace = final.callPackage ./hyprspace.nix { src = inputs.hyprspace-src; };
+  hyprgrass = final.callPackage ./hyprgrass.nix { src = inputs.hyprgrass-src; };
 
   # Pinned to the revision hyprgrass expects; upstream changed the
   # gesture-action API, so nixpkgs' newer one breaks it.
@@ -38,12 +45,7 @@ inputs: final: prev: {
   # upstream master already uses the new Lua calls.
   iio-hyprland = prev.iio-hyprland.overrideAttrs {
     version = "0-unstable-2026-11-24";
-    src = final.fetchFromGitHub {
-      owner = "JeanSchoeller";
-      repo = "iio-hyprland";
-      rev = "460a7b5aaa6db536e23bd2d8aa1dbae3b9f80566";
-      hash = "sha256-amV9FmlfdD4xHMekbt5AaE/FPkG0LNrdb+dzg6tUwSM=";
-    };
+    src = inputs.iio-hyprland-src;
   };
 
   # blueman hardcodes a battery emoji in the tray tooltip.

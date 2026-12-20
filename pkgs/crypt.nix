@@ -1,11 +1,9 @@
 # Crypt (anomalyco/crypt), built with crane in two layers: `deps` holds every
 # dependency and only rebuilds when Cargo.lock or the toolchain changes.
-#
-# Update: bump `rev`, set `hash` to lib.fakeHash, build, paste the hash.
 {
   lib,
   craneLib,
-  fetchFromGitHub,
+  src,
   pkg-config,
   python3,
   makeWrapper,
@@ -26,7 +24,6 @@
 }:
 
 let
-  rev = "53897ebafe0a7e37fff9a5a34935b21b70464193";
   # Loaded with dlopen by winit/wgpu at runtime.
   runtimeLibs = [
     vulkan-loader
@@ -41,13 +38,6 @@ let
     libxrandr
     dbus
   ];
-
-  src = fetchFromGitHub {
-    owner = "anomalyco";
-    repo = "crypt";
-    inherit rev;
-    hash = "sha256-OL93Rcjsqe2R+OL4jU+G0RwsSslpja5bTCfqGqs1lXc=";
-  };
 
   common = {
     pname = "crypt";
@@ -105,7 +95,7 @@ craneLib.buildPackage (
     # empty outline read as a missing icon in waybar.
     patches = [ ./crypt-tray-icon.patch ];
 
-    env.CRYPT_RELEASE_COMMIT = builtins.substring 0 8 rev;
+    env.CRYPT_RELEASE_COMMIT = builtins.substring 0 8 src.rev;
 
     nativeBuildInputs = common.nativeBuildInputs ++ [
       makeWrapper

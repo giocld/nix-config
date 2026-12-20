@@ -1,7 +1,7 @@
 {
   lib,
   python3Packages,
-  fetchFromGitHub,
+  src,
 }:
 
 python3Packages.buildPythonApplication rec {
@@ -9,12 +9,7 @@ python3Packages.buildPythonApplication rec {
   version = "2.9.0";
   format = "setuptools";
 
-  src = fetchFromGitHub {
-    owner = "Frewacom";
-    repo = "pywalfox-native";
-    rev = "v${version}";
-    hash = "sha256-8qMDwK4TgMqtGVGUnH3hyoyVlR3cQv28i7O4de+iuqU=";
-  };
+  inherit src;
 
   # The setup.py reads README.md and imports pywalfox.config for the version.
   doCheck = false;

@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
+  src,
   jq,
 }:
 
@@ -9,12 +9,7 @@ stdenv.mkDerivation {
   pname = "liquidglass-kde-widgets";
   version = "1.3-unstable-2026-12-10";
 
-  src = fetchFromGitHub {
-    owner = "jaxparrow07";
-    repo = "liquidglass-kde-widgets";
-    rev = "3d8e15cefabce15b8fe9d2799e79c33e91b5a5bd";
-    hash = "sha256-J73EytKN9b8LCqXFgRRnDzxsKxC1Z8YjAwZv3pSACfw=";
-  };
+  inherit src;
 
   nativeBuildInputs = [ jq ];
 

@@ -25,14 +25,14 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "opencode-desktop";
-  version = "0.0.0-dev-1470";
+  version = "0.0.0-dev-1529";
 
   # Official dev-channel build of the Rune client; version and URL are published
   # at https://opencode.ai/update/api/dev/desktop/opencode/. Update with
   # `nix run .#update-opencode-desktop`.
   src = fetchurl {
     url = "https://opencode.ai/files/bin/${finalAttrs.version}/opencode-desktop-linux-amd64.deb";
-    hash = "sha256-qyfv58WhXUA8TYvGiZV5A4oqGb6+r6pdlhtNJsXHlJo=";
+    hash = "sha256-ZPJxbcha+tPkmjGmivFLy1n0uJxsQSsuYSDcQthf2Qo=";
   };
 
   # Upstream ships a Debian package; unpack it with dpkg instead of an FHS

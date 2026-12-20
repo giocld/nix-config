@@ -1,19 +1,14 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
+  src,
 }:
 
 stdenv.mkDerivation {
   pname = "sumac-icons";
   version = "0-unstable-2024-04-03";
 
-  src = fetchFromGitHub {
-    owner = "doncsugar";
-    repo = "sumac-theme";
-    rev = "2a7641866350a4ced2c96d8e8549584daf446051";
-    hash = "sha256-v6iNN+O7c1V9/RHzM/4VgThkmlEnoBY6LUjvlgdro3k=";
-  };
+  inherit src;
 
   dontBuild = true;
 
