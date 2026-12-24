@@ -130,11 +130,11 @@
     "crypt-src": {
       "flake": false,
       "locked": {
-        "lastModified": 1797370935,
-        "narHash": "sha256-OL93Rcjsqe2R+OL4jU+G0RwsSslpja5bTCfqGqs1lXc=",
+        "lastModified": 1797820842,
+        "narHash": "sha256-oYW46+2QBX6TvZT6M1ns/MShe4NGzOMK1hJxHrahT2Q=",
         "owner": "anomalyco",
         "repo": "crypt",
-        "rev": "53897ebafe0a7e37fff9a5a34935b21b70464193",
+        "rev": "c526fb68b43ccfe404d1d7b5ef4122ae06bfb58e",
         "type": "github"
       },
       "original": {
