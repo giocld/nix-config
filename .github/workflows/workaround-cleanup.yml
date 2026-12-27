@@ -5,9 +5,14 @@ on:
   workflow_dispatch:
     inputs:
       model:
-        description: "OpenCode model slug"
+        description: "Primary OpenCode model slug"
         required: false
         default: "opencode-go/deepseek-v4.1-flash#high"
+        type: string
+      fallback_model:
+        description: "Fallback OpenCode model slug when primary fails or hits quota"
+        required: false
+        default: "mistral/mistral-5-nano#high"
         type: string
 
 permissions: {}
@@ -54,10 +59,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HAS_OPENCODE_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+          HAS_MISTRAL_KEY: ${{ secrets.MISTRAL_API_KEY != '' }}
         run: |
           set -euo pipefail
-          if [ "$HAS_OPENCODE_KEY" != "true" ]; then
-            echo "::error::OPENCODE_API_KEY secret is not set in repository Actions secrets."
+          if [ "$HAS_OPENCODE_KEY" != "true" ] && [ "$HAS_MISTRAL_KEY" != "true" ]; then
+            echo "::error::Neither OPENCODE_API_KEY nor MISTRAL_API_KEY is set in repository Actions secrets."
             exit 1
           fi
 
@@ -87,11 +93,14 @@ jobs:
           echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "skip=false" >> "$GITHUB_OUTPUT"
 
-      - name: Run OpenCode cleanup agent
+      - name: Run OpenCode cleanup agent (with Mistral fallback)
         if: steps.gate.outputs.skip == 'false'
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          CHOSEN_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          BASE_SHA: ${{ steps.gate.outputs.base_sha }}
+          PRIMARY_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+          FALLBACK_MODEL: ${{ inputs.fallback_model || vars.OPENCODE_FALLBACK_MODEL || 'mistral/mistral-5-nano#high' }}
         run: |
           set -euo pipefail
           ctx="$RUNNER_TEMP/cleanup-context"
@@ -109,13 +118,50 @@ jobs:
           envsubst '$TODAY_UTC $CLEANUP_CONTEXT_DIR $CLEANUP_OUTCOME_FILE' \
             < .github/prompts/workaround-cleanup.md > "$ctx/rendered-prompt.md"
 
-          opencode run \
-            --standalone \
-            --auto \
-            --archived \
-            --print-logs \
-            --model "$CHOSEN_MODEL" \
-            "$(cat "$ctx/rendered-prompt.md")"
+          valid_outcome() {
+            [ -f "$CLEANUP_OUTCOME_FILE" ] &&
+              jq -e 'has("changed")' "$CLEANUP_OUTCOME_FILE" >/dev/null 2>&1
+          }
+
+          run_with_model() {
+            local model="$1"
+            set +e
+            opencode run \
+              --standalone \
+              --auto \
+              --archived \
+              --print-logs \
+              --model "$model" \
+              "$(cat "$ctx/rendered-prompt.md")"
+            local rc=$?
+            set -e
+            return "$rc"
+          }
+
+          oc_rc=1
+          used_model=""
+
+          if [ -n "${OPENCODE_API_KEY:-}" ] || [[ "$PRIMARY_MODEL" == mistral/* && -n "${MISTRAL_API_KEY:-}" ]]; then
+            echo "Running primary model: $PRIMARY_MODEL"
+            used_model="$PRIMARY_MODEL"
+            if run_with_model "$PRIMARY_MODEL"; then
+              oc_rc=0
+            else
+              oc_rc=$?
+            fi
+          fi
+
+          if { [ "$oc_rc" -ne 0 ] || ! valid_outcome; } && [ -n "${MISTRAL_API_KEY:-}" ] && [ "$FALLBACK_MODEL" != "$used_model" ]; then
+            echo "::warning::Primary model ($PRIMARY_MODEL) failed or hit quota (exit $oc_rc); resetting worktree and falling back to $FALLBACK_MODEL"
+            git reset --hard "$BASE_SHA"
+            git clean -fd
+            rm -f "$CLEANUP_OUTCOME_FILE"
+            if ! run_with_model "$FALLBACK_MODEL"; then
+              exit 1
+            fi
+          elif [ "$oc_rc" -ne 0 ]; then
+            exit "$oc_rc"
+          fi
 
       - name: Verify cleanup branch and package bundle
         id: verify

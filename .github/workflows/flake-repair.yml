@@ -10,9 +10,14 @@ on:
         required: false
         type: string
       model:
-        description: "OpenCode model slug"
+        description: "Primary OpenCode model slug"
         required: false
         default: "opencode-go/deepseek-v4.1-flash#high"
+        type: string
+      fallback_model:
+        description: "Fallback OpenCode model slug when primary fails or hits quota"
+        required: false
+        default: "mistral/mistral-5-nano#high"
         type: string
 
 permissions: {}
@@ -74,10 +79,11 @@ jobs:
           EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
           INPUT_RUN_ID: ${{ inputs.run_id }}
           HAS_OPENCODE_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+          HAS_MISTRAL_KEY: ${{ secrets.MISTRAL_API_KEY != '' }}
         run: |
           set -euo pipefail
-          if [ "$HAS_OPENCODE_KEY" != "true" ]; then
-            echo "::error::OPENCODE_API_KEY secret is not set in repository Actions secrets."
+          if [ "$HAS_OPENCODE_KEY" != "true" ] && [ "$HAS_MISTRAL_KEY" != "true" ]; then
+            echo "::error::Neither OPENCODE_API_KEY nor MISTRAL_API_KEY is set in repository Actions secrets."
             exit 1
           fi
 
@@ -172,13 +178,16 @@ jobs:
             echo "base_sha=$base_sha"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Run OpenCode repair agent
+      - name: Run OpenCode repair agent (with Mistral fallback)
         id: agent
         if: steps.prep.outputs.skip == 'false'
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           GH_TOKEN: ${{ github.token }}
-          CHOSEN_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+          BASE_SHA: ${{ steps.prep.outputs.base_sha }}
+          PRIMARY_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+          FALLBACK_MODEL: ${{ inputs.fallback_model || vars.OPENCODE_FALLBACK_MODEL || 'mistral/mistral-5-nano#high' }}
         run: |
           set -euo pipefail
           # shellcheck disable=SC1091
@@ -193,17 +202,56 @@ jobs:
           envsubst '$REPAIR_BRANCH $FAILED_RUN_ID $NIGHTLY_PR $NIGHTLY_PR_CREATED_AT $NIGHTLY_PR_AGE_DAYS $REPAIR_CONTEXT_DIR $REPAIR_OUTCOME_FILE' \
             < .github/prompts/flake-repair.md > "$REPAIR_CONTEXT_DIR/rendered-prompt.md"
 
-          set +e
-          opencode run \
-            --standalone \
-            --auto \
-            --archived \
-            --print-logs \
-            --model "$CHOSEN_MODEL" \
-            "$(cat "$REPAIR_CONTEXT_DIR/rendered-prompt.md")"
-          oc_rc=$?
-          set -e
-          echo "oc_rc=$oc_rc" >> "$GITHUB_OUTPUT"
+          valid_outcome() {
+            [ -f "$REPAIR_OUTCOME_FILE" ] &&
+              jq -e '.result | IN("FIXED","WAIT","ASK","FAILED","INFRA")' "$REPAIR_OUTCOME_FILE" >/dev/null 2>&1
+          }
+
+          run_with_model() {
+            local model="$1"
+            set +e
+            opencode run \
+              --standalone \
+              --auto \
+              --archived \
+              --print-logs \
+              --model "$model" \
+              "$(cat "$REPAIR_CONTEXT_DIR/rendered-prompt.md")"
+            local rc=$?
+            set -e
+            return "$rc"
+          }
+
+          oc_rc=1
+          used_model=""
+
+          if [ -n "${OPENCODE_API_KEY:-}" ] || [[ "$PRIMARY_MODEL" == mistral/* && -n "${MISTRAL_API_KEY:-}" ]]; then
+            echo "Running primary model: $PRIMARY_MODEL"
+            used_model="$PRIMARY_MODEL"
+            if run_with_model "$PRIMARY_MODEL"; then
+              oc_rc=0
+            else
+              oc_rc=$?
+            fi
+          fi
+
+          if { [ "$oc_rc" -ne 0 ] || ! valid_outcome; } && [ -n "${MISTRAL_API_KEY:-}" ] && [ "$FALLBACK_MODEL" != "$used_model" ]; then
+            echo "::warning::Primary model ($PRIMARY_MODEL) failed or hit quota (exit $oc_rc); resetting worktree and falling back to $FALLBACK_MODEL"
+            git reset --hard "$BASE_SHA"
+            git clean -fd
+            rm -f "$REPAIR_OUTCOME_FILE"
+            used_model="$FALLBACK_MODEL"
+            if run_with_model "$FALLBACK_MODEL"; then
+              oc_rc=0
+            else
+              oc_rc=$?
+            fi
+          fi
+
+          {
+            echo "oc_rc=$oc_rc"
+            echo "used_model=$used_model"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deterministically verify outcome and package bundle
         id: verify
@@ -213,6 +261,7 @@ jobs:
           REPAIR_BRANCH: ${{ steps.prep.outputs.repair_branch }}
           BASE_SHA: ${{ steps.prep.outputs.base_sha }}
           OC_RC: ${{ steps.agent.outputs.oc_rc }}
+          USED_MODEL: ${{ steps.agent.outputs.used_model }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -301,7 +350,8 @@ jobs:
           jq \
             --arg pr "$NIGHTLY_PR" \
             --arg branch "$REPAIR_BRANCH" \
-            '. + {nightly_pr: $pr, branch: $branch}' "$raw" > "$deliver/outcome.json"
+            --arg model "${USED_MODEL:-unknown}" \
+            '. + {nightly_pr: $pr, branch: $branch, model: $model}' "$raw" > "$deliver/outcome.json"
           echo "has_outcome=true" >> "$GITHUB_OUTPUT"
 
       - name: Upload verified repair outcome
@@ -344,8 +394,10 @@ jobs:
           nightly_pr=$(jq -r '.nightly_pr // ""' "$outcome")
           branch=$(jq -r '.branch // ""' "$outcome")
 
+          model_used=$(jq -r '.model // ""' "$outcome")
           {
             echo "### Flake Repair Result: \`$result\`"
+            [ -n "$model_used" ] && echo "Model: \`$model_used\`"
             echo
             echo "$summary"
           } >> "$GITHUB_STEP_SUMMARY"
