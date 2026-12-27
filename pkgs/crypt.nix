@@ -1,138 +1,96 @@
-# Crypt (anomalyco/crypt), built with crane in two layers: `deps` holds every
-# dependency and only rebuilds when Cargo.lock or the toolchain changes.
+# Crypt (anomalyco/crypt) 0.3.0 and later are written in Blood, whose compiler
+# is only published for macOS arm64; upstream releases a signed Linux AppImage
+# from its release service, packaged here.
 {
   lib,
-  craneLib,
-  src,
-  pkg-config,
-  python3,
+  stdenv,
+  fetchurl,
+  squashfsTools,
   makeWrapper,
-  copyDesktopItems,
-  makeDesktopItem,
+  dbus,
   fontconfig,
   freetype,
-  vulkan-loader,
+  harfbuzz,
   libGL,
-  wayland,
   libxkbcommon,
-  libx11,
-  libxcursor,
-  libxi,
-  libxrandr,
-  dbus,
+  libxcb,
+  openssl,
   sqlite,
+  vulkan-loader,
+  wayland,
 }:
 
-let
-  # Loaded with dlopen by winit/wgpu at runtime.
-  runtimeLibs = [
-    vulkan-loader
-    libGL
-    wayland
-    libxkbcommon
-    fontconfig
-    freetype
-    libx11
-    libxcursor
-    libxi
-    libxrandr
-    dbus
-  ];
+stdenv.mkDerivation (finalAttrs: {
+  pname = "crypt";
+  version = "0.3.0";
 
-  common = {
-    pname = "crypt";
-    version = "0.1.0-unstable-2026-12-15";
-    inherit src;
-
-    # The rune git dependency ships vendored crates with Cargo.toml.orig
-    # files, which `cargo package` refuses during vendoring.
-    cargoVendorDir = craneLib.vendorCargoDeps {
-      inherit src;
-      overrideVendorGitCheckout =
-        _: drv:
-        drv.overrideAttrs (old: {
-          postPatch = (old.postPatch or "") + ''
-            find . -name Cargo.toml.orig -delete
-          '';
-        });
-    };
-
-    strictDeps = true;
-    # The release build: the desktop app without the `lab` test mode.
-    cargoExtraArgs = "--locked -p inbox-desktop --no-default-features";
-    doCheck = false;
-
-    nativeBuildInputs = [
-      pkg-config
-      python3 # stylo's build script
-    ];
-    buildInputs = runtimeLibs ++ [ sqlite ];
+  # Stable Linux x64 AppImage; version, URL and sha256 are published at
+  # https://anoma.ly/release/crypt/desktop/stable/linux-x64-appimage/info
+  src = fetchurl {
+    url = "https://anoma.ly/release/crypt/files/b6543eda99b7898cc44bdf69a1eb94b7cae66db449b5db15c5a31c1597bc40d1/Crypt-linux-x64.AppImage";
+    hash = "sha256-tlQ+2pm3iYzES99poeuUt8rmbbRJtdsVxaMcFZe8QNE=";
   };
 
-  # vendor/blitz-dom is a patched dependency, not Crypt's own code: keep it
-  # real in the stubbed source, or everything built on it fails. Skip
-  # `cargo check`; only the build's artifacts are reused.
-  deps = craneLib.buildDepsOnly (
-    removeAttrs common [ "src" ]
-    // {
-      dummySrc = craneLib.mkDummySrc {
-        inherit src;
-        extraDummyScript = ''
-          rm -rf $out/vendor
-          cp -r --no-preserve=mode ${src}/vendor $out/vendor
-        '';
-      };
-      cargoCheckCommand = "true";
-    }
-  );
-in
-craneLib.buildPackage (
-  common
-  // {
-    cargoArtifacts = deps;
+  nativeBuildInputs = [
+    squashfsTools
+    makeWrapper
+  ];
 
-    # Tray icon: a square envelope in the bar's text colour; the upstream
-    # empty outline read as a missing icon in waybar.
-    patches = [ ./crypt-tray-icon.patch ];
+  # Loaded/dlopen()ed at runtime (Vulkan, window system); the binary itself
+  # resolves libwgpu_native through its $ORIGIN/../lib/crypt RUNPATH.
+  runtimeLibs = [
+    dbus
+    fontconfig
+    freetype
+    harfbuzz
+    libGL
+    libxkbcommon
+    libxcb
+    openssl
+    sqlite
+    vulkan-loader
+    wayland
+  ];
 
-    env.CRYPT_RELEASE_COMMIT = builtins.substring 0 8 src.rev;
+  # The FUSE-less "INBOXAI1" launcher stores the squashfs offset in the last
+  # 16 bytes: 8-byte little-endian offset, then the "INBOXAI1" trailer magic.
+  unpackPhase = ''
+    runHook preUnpack
+    offset=$(tail -c 16 "$src" | head -c 8 | od -An -tu8 | tr -d ' ')
+    unsquashfs -q -n -o "$offset" -d crypt-appdir "$src"
+    runHook postUnpack
+  '';
+  sourceRoot = "crypt-appdir";
 
-    nativeBuildInputs = common.nativeBuildInputs ++ [
-      makeWrapper
-      copyDesktopItems
-    ];
+  dontBuild = true;
+  dontStrip = true;
 
-    desktopItems = [
-      (makeDesktopItem {
-        name = "ly.anoma.inbox";
-        desktopName = "Crypt";
-        genericName = "Mail";
-        comment = "Local-first mail client";
-        exec = "inbox %u";
-        icon = "ly.anoma.inbox";
-        categories = [
-          "Network"
-          "Email"
-        ];
-        mimeTypes = [
-          "x-scheme-handler/mailto"
-          "x-scheme-handler/inbox"
-        ];
-        startupWMClass = "ly.anoma.inbox";
-      })
-    ];
+  installPhase = ''
+    runHook preInstall
 
-    postInstall = ''
-      install -Dm644 apps/desktop/assets/Inbox-512.png $out/share/icons/hicolor/512x512/apps/ly.anoma.inbox.png
-      install -Dm644 apps/desktop/assets/Inbox-192.png $out/share/icons/hicolor/192x192/apps/ly.anoma.inbox.png
-      wrapProgram $out/bin/inbox --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs}
-    '';
+    mkdir -p $out/bin $out/lib/crypt $out/share
+    install -m755 usr/bin/inbox $out/bin/inbox
+    ln -s inbox $out/bin/inboxctl
+    install -m755 usr/lib/crypt/libwgpu_native.so $out/lib/crypt/
 
-    meta = {
-      description = "Local-first, keyboard-first mail client";
-      homepage = "https://github.com/anomalyco/crypt";
-      mainProgram = "inbox";
-      platforms = [ "x86_64-linux" ];
-    };
-  }
-)
+    cp -a usr/share/crypt usr/share/fonts usr/share/icons $out/share/
+    install -Dm644 usr/share/applications/ly.anoma.inbox.desktop \
+      $out/share/applications/ly.anoma.inbox.desktop
+    substituteInPlace $out/share/applications/ly.anoma.inbox.desktop \
+      --replace-fail "Exec=inbox " "Exec=$out/bin/inbox "
+
+    # Resources are found relative to the executable's prefix ($out/share/...).
+    wrapProgram $out/bin/inbox \
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath finalAttrs.runtimeLibs}
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "Local-first, keyboard-first mail client";
+    homepage = "https://github.com/anomalyco/crypt";
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "inbox";
+  };
+})

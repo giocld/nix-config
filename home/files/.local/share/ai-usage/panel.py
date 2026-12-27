@@ -31,6 +31,7 @@ PROVIDERS = (
     ("claude", "✻", "Claude"),
     ("opencode", "", "OpenCode Go"),
     ("mistral", "▲", "Mistral"),
+    ("antigravity", "✦", "Antigravity"),
 )
 
 CSS = """

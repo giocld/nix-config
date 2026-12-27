@@ -21,7 +21,7 @@ grep -o '<td[^>]*data-level[^>]*>' "$cache" \
     | sed -nE 's/.*contribution-day-component-([0-9]+)-([0-9]+).*/\1 \2 &/p' \
     | sed -nE 's/^([0-9]+) ([0-9]+) .*data-level="([0-4])".*/\1 \2 \3/p' \
     | awk '
-        BEGIN { a[0] = "15%"; a[1] = "40%"; a[2] = "60%"; a[3] = "80%"; a[4] = "100%" }
+        BEGIN { a[0] = "8%"; a[1] = "25%"; a[2] = "40%"; a[3] = "55%"; a[4] = "70%" }
         { lvl[$1, $2] = $3; if ($2 > weeks) weeks = $2 }
         END {
             for (r = 0; r < 7; r++) {
@@ -35,5 +35,5 @@ grep -o '<td[^>]*data-level[^>]*>' "$cache" \
         }'
 
 total=$(tr -s ' \n' ' ' < "$cache" | grep -oE '[0-9,]+ contributions? in the last year' | head -n 1)
-[ -n "$total" ] && printf '\n<span alpha="60%%">%s</span>\n' "$total"
+[ -n "$total" ] && printf '\n<span alpha="40%%">%s</span>\n' "$total"
 exit 0

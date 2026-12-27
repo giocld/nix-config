@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Provider usage (Claude, OpenCode Go, Mistral) for waybar + the popup panel.
+"""Provider usage (Claude, OpenCode Go, Mistral, Antigravity) for waybar + the popup panel.
 
 Subcommands:
   bar      print waybar JSON (refreshes cache when stale)
@@ -10,6 +10,7 @@ Cached at $XDG_CACHE_HOME/ai-usage/state.json.
 Claude credentials are read (never written) from ~/.claude/.credentials.json;
 Claude Code owns token refresh.
 OpenCode/Mistral keys are read via `opencode auth export` (never stored).
+Antigravity runs `agy usage --json` against a temp copy of its OAuth token.
 """
 
 import concurrent.futures
@@ -22,6 +23,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 from pathlib import Path
@@ -50,11 +52,14 @@ USER = os.environ.get("USER") or HOME.name
 PROFILE_BIN = f"/etc/profiles/per-user/{USER}/bin"
 CURL_BIN = _find_bin("curl", (f"{PROFILE_BIN}/curl", "/run/current-system/sw/bin/curl"))
 OPENCODE_BIN = _find_bin("opencode", (f"{PROFILE_BIN}/opencode",))
+AGY_BIN = _find_bin("agy", (str(HOME / ".local" / "bin" / "agy"),))
+AGY_T3_PROFILES = HOME / ".t3" / "userdata" / "providers" / "antigravity"
 
 PROVIDERS = (
     ("claude", "✻", "Claude"),
     ("opencode", "", "OpenCode Go"),
     ("mistral", "▲", "Mistral"),
+    ("antigravity", "✦", "Antigravity"),
 )
 
 
@@ -345,6 +350,90 @@ def fetch_mistral(keys):
     return {"name": "Mistral", "plan": plan, "windows": windows, "error": None}
 
 
+# ----------------------------------------------------------- Antigravity
+
+
+def antigravity_token_file():
+    candidates = [HOME / ".gemini" / "antigravity-cli" / "antigravity-oauth-token"]
+    candidates += AGY_T3_PROFILES.glob("*/antigravity-acp/antigravity-oauth-token")
+    found = [path for path in candidates if path.is_file()]
+    if not found:
+        raise ProviderError("Antigravity not signed in — sign in with agy or T3 Code")
+    return max(found, key=lambda path: path.stat().st_mtime)
+
+
+def fetch_antigravity():
+    if not os.access(AGY_BIN, os.X_OK):
+        raise ProviderError("agy (Antigravity CLI) not found")
+    token = antigravity_token_file()
+    # agy only reads the token from $HOME/.gemini; run it in a throwaway HOME so it
+    # works on a copy and never touches the real login state.
+    with tempfile.TemporaryDirectory(prefix="ai-usage-agy-") as tmp:
+        cli_dir = Path(tmp) / ".gemini" / "antigravity-cli"
+        cli_dir.mkdir(parents=True, mode=0o700)
+        shutil.copyfile(token, cli_dir / token.name)
+        os.chmod(cli_dir / token.name, 0o600)
+        env = {
+            "HOME": tmp,
+            "PATH": os.environ.get("PATH", "/run/current-system/sw/bin"),
+            "AGY_CLI_DISABLE_AUTO_UPDATE": "1",
+        }
+        try:
+            proc = subprocess.run(
+                [AGY_BIN, "--log-file", str(Path(tmp) / "usage.log"), "usage", "--json"],
+                capture_output=True,
+                text=True,
+                cwd=tmp,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                timeout=25,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ProviderError("Antigravity usage timed out") from exc
+    if proc.returncode != 0:
+        if "please sign in" in (proc.stderr or "").lower():
+            raise ProviderError("Antigravity not signed in — sign in with agy or T3 Code")
+        raise ProviderError(f"agy usage failed (exit {proc.returncode})")
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise ProviderError("agy usage returned invalid JSON") from exc
+    if data.get("status") != "SUCCESS":
+        raise ProviderError("Antigravity usage unavailable")
+    groups = ((data.get("command") or {}).get("data") or {}).get("groups") or []
+    labels = {
+        "gemini-5h": "Rolling (5h)",
+        "gemini-weekly": "Weekly (7d)",
+        "3p-5h": "Claude/GPT (5h)",
+        "3p-weekly": "Claude/GPT (7d)",
+    }
+    order = list(labels)
+    windows = []
+    for group in groups:
+        for bucket in group.get("buckets") or []:
+            remaining = bucket.get("remaining_fraction")
+            bucket_id = str(bucket.get("id") or "")
+            if remaining is None or bucket_id not in labels:
+                continue
+            pct = clamp_percent((1.0 - float(remaining)) * 100.0)
+            # Gemini windows always show; the Claude/GPT pool only once it's used.
+            if bucket_id.startswith("3p-") and pct <= 0:
+                continue
+            windows.append(
+                {
+                    "key": bucket_id,
+                    "label": labels[bucket_id],
+                    "percent": pct,
+                    "reset": bucket.get("reset_time") or None,
+                    "detail": None,
+                }
+            )
+    windows.sort(key=lambda window: order.index(window["key"]))
+    if not windows:
+        raise ProviderError("Antigravity returned no usage windows")
+    return {"name": "Antigravity", "plan": "", "windows": windows, "error": None}
+
+
 # ---------------------------------------------------------------- cache
 
 
@@ -372,7 +461,7 @@ CLAUDE_BACKOFF = 600
 
 def fetch_all(previous):
     keys = load_opencode_keys()
-    names = {"claude": "Claude", "opencode": "OpenCode Go", "mistral": "Mistral"}
+    names = {name: title for name, _icon, title in PROVIDERS}
     now = time.time()
     old_claude = (previous.get("providers") or {}).get("claude") or {}
     claude_next = previous.get("claude_next") or 0
@@ -380,10 +469,11 @@ def fetch_all(previous):
     fetched = {}
     if skip_claude:
         fetched["claude"] = old_claude
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         futures = {
             "opencode": pool.submit(fetch_opencode, keys),
             "mistral": pool.submit(fetch_mistral, keys),
+            "antigravity": pool.submit(fetch_antigravity),
         }
         if not skip_claude:
             futures["claude"] = pool.submit(fetch_claude)
@@ -411,7 +501,7 @@ def fetch_all(previous):
                 }
     providers = {}
     old_providers = previous.get("providers") or {}
-    for name in ("claude", "opencode", "mistral"):
+    for name, _icon, _title in PROVIDERS:
         fresh = fetched[name]
         if fresh.get("windows"):
             providers[name] = fresh

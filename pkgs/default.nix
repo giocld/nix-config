@@ -1,9 +1,6 @@
 # Local packages and nixpkgs fixes, applied as one overlay.
 inputs: final: prev: {
-  crypt = final.callPackage ./crypt.nix {
-    craneLib = inputs.crane.mkLib final;
-    src = inputs.crypt-src;
-  };
+  crypt = final.callPackage ./crypt.nix { };
   deltatune = final.callPackage ./deltatune.nix { src = inputs.deltatune-src; };
   helium = final.callPackage ./helium.nix { };
   liquidglass-widgets = final.callPackage ./liquidglass-widgets.nix {

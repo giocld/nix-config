@@ -112,37 +112,6 @@
         "type": "github"
       }
     },
-    "crane": {
-      "locked": {
-        "lastModified": 1797626930,
-        "narHash": "sha256-nyuiKlVSUR0uSPxoChkjRiOyr9zib9OAqIDFeCLYntU=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "d34be037e76a38deabf3b0e5605781e667f806f0",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "type": "github"
-      }
-    },
-    "crypt-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1797370935,
-        "narHash": "sha256-OL93Rcjsqe2R+OL4jU+G0RwsSslpja5bTCfqGqs1lXc=",
-        "owner": "anomalyco",
-        "repo": "crypt",
-        "rev": "53897ebafe0a7e37fff9a5a34935b21b70464193",
-        "type": "github"
-      },
-      "original": {
-        "owner": "anomalyco",
-        "repo": "crypt",
-        "type": "github"
-      }
-    },
     "deltatune-src": {
       "flake": false,
       "locked": {
@@ -300,11 +269,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797701612,
-        "narHash": "sha256-vsrt3LMW0FZYh1oYJD2IWq3IHsS3ec9Js1DhaBrWd3U=",
+        "lastModified": 1797947730,
+        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "3c830b3ed879d0919da958ec9f3e30ab54e736bc",
+        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
         "type": "github"
       },
       "original": {
@@ -456,11 +425,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797768797,
-        "narHash": "sha256-mN+ohIgnsEM655Uo4afP/AskICpUpSTx05+k+i6hnxA=",
+        "lastModified": 1797920637,
+        "narHash": "sha256-4kri65ZgsX8Wp5iRnjYHznVjTUBKVBF+gogCP73jnDs=",
         "owner": "kaylorben",
         "repo": "nixcord",
-        "rev": "0f9955832533e93e2a883fa3154bfeb120ac5afd",
+        "rev": "f2e8f17b944720b4637243f47aa2aaf46a2041c8",
         "type": "github"
       },
       "original": {
@@ -594,8 +563,6 @@
     "root": {
       "inputs": {
         "anyrun": "anyrun",
-        "crane": "crane",
-        "crypt-src": "crypt-src",
         "deltatune-src": "deltatune-src",
         "fastpotify": "fastpotify",
         "glass-theme": "glass-theme",
@@ -610,7 +577,8 @@
         "plasma-manager": "plasma-manager",
         "pywalfox-native-src": "pywalfox-native-src",
         "stylix": "stylix",
-        "sumac-icons-src": "sumac-icons-src"
+        "sumac-icons-src": "sumac-icons-src",
+        "t3code-flake": "t3code-flake"
       }
     },
     "rust-overlay": {
@@ -726,6 +694,26 @@
         "owner": "nix-systems",
         "ref": "future-26.11",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "t3code-flake": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797904074,
+        "narHash": "sha256-UV4dZ6wfa0Y9zgxUdr6ptQqYsdNwk37nE3MW4evgRMY=",
+        "owner": "omarcresp",
+        "repo": "t3code-flake",
+        "rev": "be885f698f326bf597483a220a9879a4f7bec999",
+        "type": "github"
+      },
+      "original": {
+        "owner": "omarcresp",
+        "repo": "t3code-flake",
         "type": "github"
       }
     },

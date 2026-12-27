@@ -30,6 +30,7 @@
     opencode-desktop
     crypt
     obsidian
+    inputs.t3code-flake.packages.${pkgs.stdenv.hostPlatform.system}.t3-code
   ];
 
   programs = {

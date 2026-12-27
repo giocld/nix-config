@@ -157,12 +157,9 @@ in
     fish.enable = true;
 
     # Provide /lib64/ld-linux-x86-64.so.2 for unpatched prebuilt binaries
-    # (e.g. magnitude-cli).
     nix-ld = {
       enable = true;
 
-      # Runtime libraries for unpatched prebuilt games, notably SDL2-based
-      # Ren'Py titles: SDL dlopens X11/Wayland/GL/audio backends from here.
       libraries = with pkgs; [
         alsa-lib
         dbus

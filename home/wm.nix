@@ -37,6 +37,23 @@ let
     notify-send -t 1500 "Touchscreen" "$msg"
   '';
 
+  # SUPER + ALT + L: keep running with the lid closed (no suspend, so no lock).
+  # Must start from inside the session: polkit denies lid inhibitors to user
+  # services (allow_any = no), so no systemd-run.
+  lid-awake = pkgs.writeShellScriptBin "lid-awake" ''
+    tag="lid-awake-inhibitor"
+    # Killing the sleep child lets systemd-inhibit exit and release the lock.
+    if pid="$(${pkgs.procps}/bin/pgrep -d, -f -- "--who=$tag")"; then
+      ${pkgs.procps}/bin/pkill -P "$pid"
+      notify-send -t 2000 "Lid" "closing the lid suspends again"
+    else
+      ${pkgs.util-linux}/bin/setsid -f systemd-inhibit --what=handle-lid-switch \
+        --who="$tag" --why="Keep agents running with the lid closed" \
+        --mode=block sleep infinity >/dev/null 2>&1
+      notify-send -t 2000 "Lid" "stays awake with the lid closed"
+    fi
+  '';
+
   # hyprlock errors out when a lock is already held, and the keybind and
   # swayidle can race, so guard with pidof.
   lock = pkgs.writeShellScriptBin "lock" ''
@@ -70,7 +87,7 @@ let
     [[ -n "$selection" ]] && cliphist decode <<<"$selection" | wl-copy
   '';
 
-  # GTK4 panel for the AI usage waybar module (Claude, OpenCode Go, Mistral).
+  # GTK4 panel for the AI usage waybar module (Claude, OpenCode Go, Mistral, Antigravity).
   pythonWithGtk = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
   giTypelibPath = lib.makeSearchPath "lib/girepository-1.0" [
     pkgs.gtk4
@@ -110,6 +127,7 @@ in
     procps
     iio-hyprland
     touch-toggle
+    lid-awake
     lock
     clip-picker
   ];
@@ -349,7 +367,7 @@ in
           tooltip = true;
         };
 
-        # Claude / OpenCode Go / Mistral usage; click opens the panel.
+        # Claude / OpenCode Go / Mistral / Antigravity usage; click opens the panel.
         "custom/ai-usage" = {
           exec = "${config.home.homeDirectory}/.local/bin/ai-usage bar";
           return-type = "json";
@@ -512,6 +530,61 @@ in
       pkgs.hyprgrass
     ];
 
+    # hl.plugin.load only runs after the first config pass, so anything that
+    # touches hl.plugin.hyprgrass errors on startup unless guarded.
+    extraLuaFiles.hyprgrass = ''
+      if not hl.plugin.hyprgrass then
+        return
+      end
+
+      hl.config({
+        plugin = {
+          hyprgrass = {
+            -- Docs recommend well above 1.0 on direct-touch screens.
+            sensitivity = 4.0,
+          },
+        },
+      })
+
+      -- Hold, then drag: move the window (SUPER + left-drag equivalent).
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "longpress", fingers = 1 },
+        action = hl.dsp.window.drag(),
+        mouse = true,
+      })
+
+      -- Two-finger hold, then drag: resize (SUPER + right-drag equivalent).
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "longpress", fingers = 2 },
+        action = hl.dsp.window.resize(),
+        mouse = true,
+      })
+
+      -- Swipe up from the bottom edge: Hyprspace overview.
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "edge", origin = "down", direction = "up" },
+        action = function() hl.plugin.overview.toggle() end,
+      })
+
+      -- Three-finger tap: toggle fullscreen (video on a convertible).
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "tap", fingers = 3 },
+        action = hl.dsp.window.fullscreen_state({ internal = 1, client = 1, action = "toggle" }),
+      })
+
+      -- Four-finger tap: close the focused window.
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "tap", fingers = 4 },
+        action = hl.dsp.window.close(),
+      })
+
+      -- Two-finger pinch out: toggle fullscreen.
+      hl.plugin.hyprgrass.bind({
+        pattern = { kind = "pinch", fingers = 2, direction = "pinchout" },
+        action = hl.dsp.window.fullscreen_state({ internal = 1, client = 1, action = "toggle" }),
+      })
+    '';
+
     settings = {
       monitor = [
         {
@@ -523,13 +596,6 @@ in
       ];
 
       config = {
-        # hyprgrass docs recommend sensitivity well above 1.0 on direct-touch screens.
-        plugin = {
-          hyprgrass = {
-            sensitivity = 4.0;
-          };
-        };
-
         # Must live under `config`: a top-level `gestures` key render-prefix-matches
         # hl.gestures(), which does not exist in 0.56. Also an int, not a bool.
         gestures = {
@@ -548,8 +614,8 @@ in
             enabled = false;
           };
 
-          active_opacity = 0.85;
-          inactive_opacity = 0.80;
+          active_opacity = 0.99;
+          inactive_opacity = 0.95;
           rounding = 1;
         };
 
@@ -690,68 +756,6 @@ in
         }
       ];
 
-      # The quoted key renders as hl.plugin.hyprgrass.bind({...}); the Lua backend
-      # maps every settings key to hl.<key>(...).
-      "plugin.hyprgrass.bind" = [
-        # Hold, then drag: move the window (SUPER + left-drag equivalent).
-        {
-          pattern = {
-            kind = "longpress";
-            fingers = 1;
-          };
-          action = lua "hl.dsp.window.drag()";
-          mouse = true;
-        }
-
-        # Two-finger hold, then drag: resize (SUPER + right-drag equivalent).
-        {
-          pattern = {
-            kind = "longpress";
-            fingers = 2;
-          };
-          action = lua "hl.dsp.window.resize()";
-          mouse = true;
-        }
-
-        # Swipe up from the bottom edge: Hyprspace overview.
-        {
-          pattern = {
-            kind = "edge";
-            origin = "down";
-            direction = "up";
-          };
-          action = lua "function() hl.plugin.overview.toggle() end";
-        }
-
-        # Three-finger tap: toggle fullscreen (video on a convertible).
-        {
-          pattern = {
-            kind = "tap";
-            fingers = 3;
-          };
-          action = lua ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
-        }
-
-        # Four-finger tap: close the focused window.
-        {
-          pattern = {
-            kind = "tap";
-            fingers = 4;
-          };
-          action = lua "hl.dsp.window.close()";
-        }
-
-        # Two-finger pinch out: toggle fullscreen.
-        {
-          pattern = {
-            kind = "pinch";
-            fingers = 2;
-            direction = "pinchout";
-          };
-          action = lua ''hl.dsp.window.fullscreen_state({internal = 1, client = 1, action = "toggle"})'';
-        }
-      ];
-
       on = [
         {
           _args = [
@@ -784,6 +788,7 @@ in
         (exec "SUPER + E" "thunar")
 
         (exec "SUPER + ALT + T" "touch-toggle")
+        (exec "SUPER + ALT + L" "lid-awake")
         (exec "SUPER + B" "helium")
         (exec "SUPER + SHIFT + B" "librewolf")
         (bind "SUPER + CTRL + SHIFT + W" "hl.dsp.exit()")

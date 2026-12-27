@@ -208,6 +208,16 @@ in
     '';
   };
 
+  # T3 Code reads published themes as regular files (O_NOFOLLOW), so copy the
+  # Vague theme into its runtime data directory instead of symlinking it.
+  home.activation.seedT3Theme = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    if [ -d "$HOME/.t3/userdata" ]; then
+      mkdir -p "$HOME/.t3/userdata/themes"
+      cp --no-preserve=mode,ownership ${./files/.t3/userdata/themes/vague.json} "$HOME/.t3/userdata/themes/vague.json"
+      chmod u+w "$HOME/.t3/userdata/themes/vague.json"
+    fi
+  '';
+
   # spicetify writes state into its config dir, so seed a writable copy once.
   home.activation.seedSpicetify = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [ ! -e "$HOME/.config/spicetify" ]; then

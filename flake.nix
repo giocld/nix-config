@@ -28,6 +28,11 @@
     # To upgrade: bump the tag, run `nix flake update fastpotify`.
     fastpotify.url = "github:crmne/fastpotify/v0.18.0";
 
+    t3code-flake = {
+      url = "github:omarcresp/t3code-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Declarative Plasma 6 settings.
     plasma-manager = {
       url = "github:nix-community/plasma-manager";
@@ -47,15 +52,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Dependency layer cached separately, so patching Crypt (pkgs/crypt.nix)
-    # recompiles only its own crates.
-    crane.url = "github:ipetkov/crane";
-
     # Source-only inputs for custom packages; Dependabot bumps flake.lock.
-    crypt-src = {
-      url = "github:anomalyco/crypt";
-      flake = false;
-    };
     deltatune-src = {
       url = "github:giocld/deltatune";
       flake = false;
