@@ -1,9 +1,13 @@
 version: 2
 updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  # `nix flake update` cannot move an input pinned to a tag; Dependabot can.
   - package-ecosystem: "nix"
     directory: "/"
     schedule:
-      interval: "daily"
-    open-pull-requests-limit: 20
-    commit-message:
-      prefix: "update(nix)"
+      interval: "weekly"
+    allow:
+      - dependency-name: "fastpotify"

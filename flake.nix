@@ -96,7 +96,12 @@
       system = "x86_64-linux";
       username = "gio";
 
-      overlay = import ./pkgs inputs;
+      permanent = import ./pkgs inputs;
+      workarounds = import ./pkgs/apply-workarounds.nix {
+        inherit (nixpkgs) lib;
+        inherit inputs;
+      };
+      overlay = nixpkgs.lib.composeExtensions permanent workarounds.overlay;
       pkgs = import nixpkgs {
         inherit system;
         overlays = [ overlay ];
@@ -110,6 +115,21 @@
     in
     {
       overlays.default = overlay;
+
+      workaroundMeta = workarounds.meta;
+      workaroundProbes.${system} = builtins.mapAttrs (
+        name: meta:
+        nixpkgs.lib.getAttrFromPath (meta.attrPath or [ name ]) (
+          import nixpkgs {
+            inherit system;
+            config.allowUnfree = true;
+            overlays = [
+              permanent
+              (workarounds.overlayWithout name)
+            ];
+          }
+        )
+      ) workarounds.meta;
 
       packages.${system} = {
         inherit (pkgs)

@@ -1,0 +1,407 @@
+name: flake-repair
+on:
+  workflow_run:
+    workflows: ["flake-update"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Failed flake-update run ID (leave blank for latest failed run)"
+        required: false
+        type: string
+      model:
+        description: "OpenCode model slug"
+        required: false
+        default: "opencode-go/deepseek-v4.1-flash#high"
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: flake-maintenance
+  cancel-in-progress: false
+
+env:
+  NIGHTLY_BRANCH: auto/flake-update
+  REPAIR_PREFIX: fix/flake-update-
+
+jobs:
+  repair:
+    if: >
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+      ) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    # Strict read-only GitHub token while untrusted logs/upstream issues and Nix builds run.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      has_outcome: ${{ steps.verify.outputs.has_outcome }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: wimpysworld/nothing-but-nix@v12
+        with:
+          hatchet-protocol: carve
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ github.token }}
+          extra_nix_config: |
+            build-dir = /nix/build
+            max-jobs = 2
+            cores = 4
+            extra-substituters = https://nix-community.cachix.org https://anyrun.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= anyrun.cachix.org-1:pqBobmOjI7nKlsUMV25u9QHa9btJK65/C8vnO3p346s=
+
+      - name: Prepare repair branch and failure context
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          INPUT_RUN_ID: ${{ inputs.run_id }}
+          HAS_OPENCODE_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_OPENCODE_KEY" != "true" ]; then
+            echo "::error::OPENCODE_API_KEY secret is not set in repository Actions secrets."
+            exit 1
+          fi
+
+          ctx="$RUNNER_TEMP/repair-context"
+          deliver="$RUNNER_TEMP/deliver"
+          mkdir -p "$ctx" "$deliver"
+
+          run_id="${INPUT_RUN_ID:-$EVENT_RUN_ID}"
+          if [ -z "$run_id" ]; then
+            run_id=$(gh run list --workflow flake-update.yml --limit 10 --json databaseId,conclusion \
+              --jq '[.[] | select(.conclusion == "failure")][0].databaseId // empty')
+          fi
+          if [ -z "$run_id" ]; then
+            echo "::notice::No failed flake-update run found; nothing to repair."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          latest_id=$(gh run list --workflow flake-update.yml --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ -n "$latest_id" ] && [ "$latest_id" != "$run_id" ]; then
+            echo "::notice::Newer flake-update run ($latest_id) supersedes $run_id; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          pr_json=$(gh pr list --head "$NIGHTLY_BRANCH" --state open --json number,createdAt,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0] // empty')
+          if [ -z "$pr_json" ] || ! git rev-parse -q --verify "origin/$NIGHTLY_BRANCH" >/dev/null; then
+            jq -n \
+              --arg summary "No open $NIGHTLY_BRANCH PR or branch found for run $run_id (failure occurred before lock push)." \
+              '{result:"INFRA", summary:$summary, nightly_pr:"", branch:""}' > "$deliver/outcome.json"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "infra_only=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          nightly_pr=$(printf '%s' "$pr_json" | jq -r .number)
+          created_at=$(printf '%s' "$pr_json" | jq -r .createdAt)
+          created_epoch=$(date -d "$created_at" +%s)
+          now_epoch=$(date +%s)
+          age_days=$(( (now_epoch - created_epoch) / 86400 ))
+
+          existing_branch=$(gh pr list --state open --limit 100 --json headRefName,isCrossRepository \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | startswith(env.REPAIR_PREFIX)))][0].headRefName // empty')
+          if [ -n "$existing_branch" ] && git rev-parse -q --verify "origin/$existing_branch" >/dev/null; then
+            repair_branch="$existing_branch"
+            git switch -c "$repair_branch" "origin/$repair_branch"
+          else
+            repair_branch="${REPAIR_PREFIX}${run_id}"
+            git switch -c "$repair_branch" "origin/$NIGHTLY_BRANCH"
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              jq -n \
+                --arg pr "$nightly_pr" \
+                --arg branch "$repair_branch" \
+                --arg comment "BLOCKED: flake.lock | rebase onto origin/main conflicted | resolve conflict or delete $NIGHTLY_BRANCH so tonight regenerates it" \
+                '{result:"ASK", summary:"Rebase onto origin/main conflicted", nightly_pr:$pr, branch:$branch, comment:$comment}' \
+                > "$deliver/outcome.json"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "infra_only=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          base_sha=$(git rev-parse HEAD)
+
+          gh run download "$run_id" -n build-log -D "$ctx" || true
+          gh run view "$run_id" --log-failed > "$ctx/failed-steps.log" 2>&1 || true
+          gh pr view "$nightly_pr" --json number,title,createdAt,body,comments > "$ctx/nightly-pr.json"
+
+          {
+            echo "export REPAIR_BRANCH='$repair_branch'"
+            echo "export FAILED_RUN_ID='$run_id'"
+            echo "export NIGHTLY_PR='$nightly_pr'"
+            echo "export NIGHTLY_PR_CREATED_AT='$created_at'"
+            echo "export NIGHTLY_PR_AGE_DAYS='$age_days'"
+            echo "export REPAIR_CONTEXT_DIR='$ctx'"
+            echo "export REPAIR_OUTCOME_FILE='$ctx/outcome.json'"
+          } > "$ctx/env.sh"
+
+          {
+            echo "skip=false"
+            echo "run_id=$run_id"
+            echo "nightly_pr=$nightly_pr"
+            echo "repair_branch=$repair_branch"
+            echo "base_sha=$base_sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run OpenCode repair agent
+        id: agent
+        if: steps.prep.outputs.skip == 'false'
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          CHOSEN_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/repair-context/env.sh"
+
+          curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+          export PATH="$HOME/.opencode/bin:$PATH"
+          export OPENCODE_DISABLE_AUTOUPDATE=1
+          export OPENCODE_DISABLE_PROJECT_CONFIG=1
+
+          # shellcheck disable=SC2016
+          envsubst '$REPAIR_BRANCH $FAILED_RUN_ID $NIGHTLY_PR $NIGHTLY_PR_CREATED_AT $NIGHTLY_PR_AGE_DAYS $REPAIR_CONTEXT_DIR $REPAIR_OUTCOME_FILE' \
+            < .github/prompts/flake-repair.md > "$REPAIR_CONTEXT_DIR/rendered-prompt.md"
+
+          set +e
+          opencode run \
+            --standalone \
+            --auto \
+            --archived \
+            --print-logs \
+            --model "$CHOSEN_MODEL" \
+            "$(cat "$REPAIR_CONTEXT_DIR/rendered-prompt.md")"
+          oc_rc=$?
+          set -e
+          echo "oc_rc=$oc_rc" >> "$GITHUB_OUTPUT"
+
+      - name: Deterministically verify outcome and package bundle
+        id: verify
+        if: always() && (steps.prep.outputs.skip == 'false' || steps.prep.outputs.infra_only == 'true')
+        env:
+          NIGHTLY_PR: ${{ steps.prep.outputs.nightly_pr }}
+          REPAIR_BRANCH: ${{ steps.prep.outputs.repair_branch }}
+          BASE_SHA: ${{ steps.prep.outputs.base_sha }}
+          OC_RC: ${{ steps.agent.outputs.oc_rc }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          ctx="$RUNNER_TEMP/repair-context"
+          deliver="$RUNNER_TEMP/deliver"
+          mkdir -p "$deliver"
+
+          if [ -f "$deliver/outcome.json" ]; then
+            echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          raw="$ctx/outcome.json"
+          if [ ! -f "$raw" ] || ! jq -e '.result | IN("FIXED","WAIT","ASK","FAILED","INFRA")' "$raw" >/dev/null 2>&1; then
+            jq -n \
+              --arg pr "$NIGHTLY_PR" \
+              --arg branch "$REPAIR_BRANCH" \
+              --arg rc "${OC_RC:-unknown}" \
+              --arg url "$RUN_URL" \
+              '{
+                result: "FAILED",
+                summary: ("OpenCode repair agent exited (code " + $rc + ") without a valid outcome."),
+                nightly_pr: $pr,
+                branch: $branch,
+                comment: ("BLOCKED: flake-repair agent | " + $url + " | agent exited (code " + $rc + ") without a valid outcome; inspect logs or re-run when quota resets")
+              }' > "$deliver/outcome.json"
+            echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          result=$(jq -r .result "$raw")
+          if [ "$result" = "FIXED" ]; then
+            if git diff --name-only origin/main...HEAD | grep -E '^\.github/' >/dev/null; then
+              jq -n \
+                --arg pr "$NIGHTLY_PR" \
+                --arg branch "$REPAIR_BRANCH" \
+                --arg url "$RUN_URL" \
+                '{
+                  result: "ASK",
+                  summary: "Rejected repair because .github/ files were modified.",
+                  nightly_pr: $pr,
+                  branch: $branch,
+                  comment: ("BLOCKED: .github/ modification rejected | " + $url + " | repair attempted to edit .github/, which requires a human")
+                }' > "$deliver/outcome.json"
+              echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            if [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
+              jq -n \
+                --arg pr "$NIGHTLY_PR" \
+                --arg branch "$REPAIR_BRANCH" \
+                --arg url "$RUN_URL" \
+                '{
+                  result: "FAILED",
+                  summary: "Agent reported FIXED without committing any changes.",
+                  nightly_pr: $pr,
+                  branch: $branch,
+                  comment: ("BLOCKED: no repair commits produced | " + $url + " | agent reported FIXED but branch has no new commits")
+                }' > "$deliver/outcome.json"
+              echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "Running deterministic nix flake check + full toplevel build verification..."
+            if ! nix flake check --no-build || \
+               ! nix build .#nixosConfigurations.nixos.config.system.build.toplevel --no-link --print-build-logs; then
+              jq -n \
+                --arg pr "$NIGHTLY_PR" \
+                --arg branch "$REPAIR_BRANCH" \
+                --arg url "$RUN_URL" \
+                '{
+                  result: "FAILED",
+                  summary: "Agent reported FIXED, but deterministic toplevel verification build failed.",
+                  nightly_pr: $pr,
+                  branch: $branch,
+                  comment: ("BLOCKED: verification build failed | " + $url + " | repair commits did not pass full toplevel verification")
+                }' > "$deliver/outcome.json"
+              echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            git bundle create "$deliver/repair.bundle" HEAD
+          fi
+
+          jq \
+            --arg pr "$NIGHTLY_PR" \
+            --arg branch "$REPAIR_BRANCH" \
+            '. + {nightly_pr: $pr, branch: $branch}' "$raw" > "$deliver/outcome.json"
+          echo "has_outcome=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified repair outcome
+        if: always() && steps.verify.outputs.has_outcome == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: repair-deliver
+          path: ${{ runner.temp }}/deliver
+          retention-days: 1
+
+  deliver:
+    needs: repair
+    if: needs.repair.outputs.has_outcome == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: repair-deliver
+          path: ${{ runner.temp }}/deliver
+
+      - name: Publish repair PR or update nightly PR
+        run: |
+          set -euo pipefail
+          outcome="$RUNNER_TEMP/deliver/outcome.json"
+          result=$(jq -r .result "$outcome")
+          summary=$(jq -r '.summary // ""' "$outcome")
+          nightly_pr=$(jq -r '.nightly_pr // ""' "$outcome")
+          branch=$(jq -r '.branch // ""' "$outcome")
+
+          {
+            echo "### Flake Repair Result: \`$result\`"
+            echo
+            echo "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$result" = "FIXED" ]; then
+            if [[ ! "$branch" =~ ^fix/flake-update-[0-9]+$ ]]; then
+              echo "::error::Refusing to push unexpected branch name: $branch"
+              exit 1
+            fi
+            git fetch "$RUNNER_TEMP/deliver/repair.bundle" HEAD
+            fix_sha=$(git rev-parse FETCH_HEAD)
+            git push --force origin "FETCH_HEAD:refs/heads/$branch"
+
+            gh api "repos/$GH_REPO/statuses/$fix_sha" \
+              -f state=success \
+              -f context="build / toplevel" \
+              -f target_url="$RUN_URL" \
+              -f description="Verified full NixOS toplevel build in flake-repair" >/dev/null
+
+            title=$(jq -r '.pr_title // "flake.lock: update with fixes"' "$outcome")
+            jq -r '.pr_body // "Automated repair for nightly flake.lock update."' "$outcome" > "$RUNNER_TEMP/pr-body.md"
+            printf '\n\n---\nVerified build run: %s\n' "$RUN_URL" >> "$RUNNER_TEMP/pr-body.md"
+
+            repair_pr=$(gh pr list --head "$branch" --state open --json number,isCrossRepository \
+              --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+            if [ -n "$repair_pr" ]; then
+              gh pr edit "$repair_pr" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+            else
+              pr_url=$(gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md")
+              repair_pr=${pr_url##*/}
+            fi
+
+            if [ -n "$nightly_pr" ]; then
+              gh pr close "$nightly_pr" --comment "Superseded by #$repair_pr" || true
+            fi
+            echo "Opened/updated repair PR #$repair_pr" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "$result" = "INFRA" ]; then
+            exit 0
+          fi
+
+          comment=$(jq -r '.comment // empty' "$outcome")
+          if [ -z "$comment" ]; then
+            comment="BLOCKED: unknown | $RUN_URL | $summary"
+          fi
+
+          if [ -n "$nightly_pr" ]; then
+            last_comment=$(gh pr view "$nightly_pr" --json comments --jq '.comments[-1].body // ""')
+            first_line=${comment%%$'\n'*}
+            if [[ "$last_comment" != *"$first_line"* ]]; then
+              gh pr comment "$nightly_pr" --body "$(printf '%s\n\nRepair run: %s' "$comment" "$RUN_URL")"
+            fi
+          fi
+
+          if [ "$result" = "ASK" ] || [ "$result" = "FAILED" ]; then
+            exit 1
+          fi

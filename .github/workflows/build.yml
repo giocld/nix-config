@@ -1,0 +1,56 @@
+name: build
+on:
+  pull_request:          # your PRs, repair PRs, Dependabot
+  workflow_dispatch:
+  workflow_call:         # called by flake-update.yml
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read         # this job runs third-party code
+
+jobs:
+  toplevel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}          # empty on pull_request = the merge result
+          persist-credentials: false
+
+      - uses: wimpysworld/nothing-but-nix@v12     # frees disk; must run before Nix
+        with:
+          hatchet-protocol: carve
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ github.token }}
+          extra_nix_config: |
+            build-dir = /nix/build
+            max-jobs = 2
+            cores = 4
+            extra-substituters = https://nix-community.cachix.org https://anyrun.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= anyrun.cachix.org-1:pqBobmOjI7nKlsUMV25u9QHa9btJK65/C8vnO3p346s=
+
+      - name: Evaluate (fast failure)
+        run: |
+          set -o pipefail
+          nix flake check --no-build 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Build the system
+        run: |
+          set -o pipefail
+          nix build .#nixosConfigurations.nixos.config.system.build.toplevel \
+            --keep-going --print-build-logs 2>&1 | tee -a "$RUNNER_TEMP/build.log"
+
+      - name: Keep the log for the repair agent
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: ${{ runner.temp }}/build.log
+          retention-days: 7
+          if-no-files-found: ignore

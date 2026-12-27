@@ -1,0 +1,209 @@
+name: workaround-cleanup
+on:
+  schedule:
+    - cron: "23 9 * * 1"          # Mondays 09:23 UTC
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "OpenCode model slug"
+        required: false
+        default: "opencode-go/deepseek-v4.1-flash#high"
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: flake-maintenance
+  cancel-in-progress: false
+
+env:
+  CLEANUP_BRANCH: chore/drop-workarounds
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      has_changes: ${{ steps.verify.outputs.has_changes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: wimpysworld/nothing-but-nix@v12
+        with:
+          hatchet-protocol: carve
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ github.token }}
+          extra_nix_config: |
+            build-dir = /nix/build
+            max-jobs = 2
+            cores = 4
+            extra-substituters = https://nix-community.cachix.org https://anyrun.cachix.org
+            extra-trusted-public-keys = nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs= anyrun.cachix.org-1:pqBobmOjI7nKlsUMV25u9QHa9btJK65/C8vnO3p346s=
+
+      - name: Check inventory before starting agent
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_OPENCODE_KEY: ${{ secrets.OPENCODE_API_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_OPENCODE_KEY" != "true" ]; then
+            echo "::error::OPENCODE_API_KEY secret is not set in repository Actions secrets."
+            exit 1
+          fi
+
+          open_pr=$(gh pr list --head "$CLEANUP_BRANCH" --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          if [ -n "$open_pr" ]; then
+            echo "::notice::Cleanup PR #$open_pr is already open; skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ctx="$RUNNER_TEMP/cleanup-context"
+          mkdir -p "$ctx"
+          nix eval --json .#workaroundMeta > "$ctx/workaround-meta.json"
+          grep -rn "TODO: remove when" --include='*.nix' . > "$ctx/todo-matches.txt" || true
+
+          meta_count=$(jq 'length' "$ctx/workaround-meta.json")
+          if [ "$meta_count" -eq 0 ] && [ ! -s "$ctx/todo-matches.txt" ]; then
+            echo "::notice::No active workarounds found; skipping OpenCode run."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$CLEANUP_BRANCH"
+          echo "base_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Run OpenCode cleanup agent
+        if: steps.gate.outputs.skip == 'false'
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          CHOSEN_MODEL: ${{ inputs.model || vars.OPENCODE_MODEL || 'opencode-go/deepseek-v4.1-flash#high' }}
+        run: |
+          set -euo pipefail
+          ctx="$RUNNER_TEMP/cleanup-context"
+          export TODAY_UTC
+          TODAY_UTC=$(date -u +%F)
+          export CLEANUP_CONTEXT_DIR="$ctx"
+          export CLEANUP_OUTCOME_FILE="$ctx/outcome.json"
+
+          curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+          export PATH="$HOME/.opencode/bin:$PATH"
+          export OPENCODE_DISABLE_AUTOUPDATE=1
+          export OPENCODE_DISABLE_PROJECT_CONFIG=1
+
+          # shellcheck disable=SC2016
+          envsubst '$TODAY_UTC $CLEANUP_CONTEXT_DIR $CLEANUP_OUTCOME_FILE' \
+            < .github/prompts/workaround-cleanup.md > "$ctx/rendered-prompt.md"
+
+          opencode run \
+            --standalone \
+            --auto \
+            --archived \
+            --print-logs \
+            --model "$CHOSEN_MODEL" \
+            "$(cat "$ctx/rendered-prompt.md")"
+
+      - name: Verify cleanup branch and package bundle
+        id: verify
+        if: steps.gate.outputs.skip == 'false'
+        env:
+          BASE_SHA: ${{ steps.gate.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          ctx="$RUNNER_TEMP/cleanup-context"
+          deliver="$RUNNER_TEMP/deliver"
+          mkdir -p "$deliver"
+          raw="$ctx/outcome.json"
+
+          if [ -f "$raw" ]; then
+            report=$(jq -r '.report // ""' "$raw")
+            if [ -n "$report" ]; then
+              {
+                echo "### Workarounds needing human review"
+                echo
+                echo "$report"
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+          if [ ! -f "$raw" ] || [ "$(jq -r '.changed // false' "$raw")" != "true" ] || [ "$(git rev-parse HEAD)" = "$BASE_SHA" ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --name-only origin/main...HEAD | grep -E '^\.github/' >/dev/null; then
+            echo "::error::Cleanup touched .github/, which is forbidden."
+            exit 1
+          fi
+
+          nix flake check --no-build
+          nix build .#nixosConfigurations.nixos.config.system.build.toplevel --no-link --print-build-logs
+
+          cp "$raw" "$deliver/outcome.json"
+          git bundle create "$deliver/cleanup.bundle" HEAD
+          echo "has_changes=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified cleanup bundle
+        if: steps.verify.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: cleanup-deliver
+          path: ${{ runner.temp }}/deliver
+          retention-days: 1
+
+  deliver:
+    needs: cleanup
+    if: needs.cleanup.outputs.has_changes == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cleanup-deliver
+          path: ${{ runner.temp }}/deliver
+
+      - name: Push branch and open cleanup PR
+        run: |
+          set -euo pipefail
+          outcome="$RUNNER_TEMP/deliver/outcome.json"
+          git fetch "$RUNNER_TEMP/deliver/cleanup.bundle" HEAD
+          fix_sha=$(git rev-parse FETCH_HEAD)
+          git push --force origin "FETCH_HEAD:refs/heads/$CLEANUP_BRANCH"
+
+          gh api "repos/$GH_REPO/statuses/$fix_sha" \
+            -f state=success \
+            -f context="build / toplevel" \
+            -f target_url="$RUN_URL" \
+            -f description="Verified full NixOS toplevel build in workaround-cleanup" >/dev/null
+
+          title=$(jq -r '.pr_title // "chore: drop obsolete workarounds"' "$outcome")
+          jq -r '.pr_body // "Automated removal of obsolete workarounds."' "$outcome" > "$RUNNER_TEMP/pr-body.md"
+          printf '\n\n---\nVerified build run: %s\n' "$RUN_URL" >> "$RUNNER_TEMP/pr-body.md"
+
+          gh pr create --base main --head "$CLEANUP_BRANCH" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"

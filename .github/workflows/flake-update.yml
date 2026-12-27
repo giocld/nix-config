@@ -1,0 +1,150 @@
+name: flake-update
+on:
+  schedule:
+    - cron: "17 3 * * *"          # nightly, UTC, off the busy top of the hour
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: flake-maintenance
+  cancel-in-progress: false
+
+env:
+  BRANCH: auto/flake-update       # rewritten every night; do not commit here
+  REPAIR_PREFIX: fix/flake-update-
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      sha: ${{ steps.lock.outputs.sha }}
+      pr: ${{ steps.pr.outputs.pr }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ github.token }}
+
+      - name: Update flake.lock and push the branch
+        id: lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A repair PR is waiting for you: do not start another update.
+          repairs=$(gh pr list --state open --limit 100 --json headRefName,isCrossRepository \
+            --jq '[.[] | select((.isCrossRepository | not) and (.headRefName | startswith(env.REPAIR_PREFIX)))] | length')
+          if [ "$repairs" -gt 0 ]; then
+            echo "::notice::a repair PR is open; skipping tonight"
+            exit 0
+          fi
+          # Someone committed to the nightly branch by hand: leave it alone.
+          if git rev-parse -q --verify "origin/$BRANCH" >/dev/null &&
+             [ "$(git rev-list --count "HEAD..origin/$BRANCH")" -gt 1 ]; then
+            echo "::notice::$BRANCH carries extra commits; skipping tonight"
+            exit 0
+          fi
+          nix flake update 2>&1 | tee "$RUNNER_TEMP/update.txt"
+          if git diff --quiet -- flake.lock; then
+            echo "::notice::flake.lock is already current"
+            exit 0
+          fi
+          base=$(git rev-parse HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git commit -m "flake.lock: update" -- flake.lock
+          git push --force origin "$BRANCH"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Compare installed package versions (evaluation only)
+        if: steps.lock.outputs.sha
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.lock.outputs.base }}
+          HEAD_SHA: ${{ steps.lock.outputs.sha }}
+        run: |
+          set -euo pipefail
+          names() {
+            nix eval --json "git+file://$PWD?rev=$1#nixosConfigurations.nixos.config" --apply '
+              c: map (p: p.name or "?") (c.environment.systemPackages
+                ++ builtins.concatMap (u: u.home.packages) (builtins.attrValues c.home-manager.users)
+                ++ [ c.boot.kernelPackages.kernel ])' | jq -r 'unique[]' | sort
+          }
+          names "$BASE" > "$RUNNER_TEMP/old"
+          names "$HEAD_SHA" > "$RUNNER_TEMP/new"
+          diff -U0 "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" | grep -E '^[-+][^-+]' \
+            > "$RUNNER_TEMP/packages.diff" || true
+
+      - name: Open or refresh the nightly PR
+        id: pr
+        if: steps.lock.outputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            echo "Nightly \`nix flake update\`. Merges itself if the system builds."
+            echo
+            echo '```'
+            head -c 20000 "$RUNNER_TEMP/update.txt"
+            echo '```'
+            if [ -s "$RUNNER_TEMP/packages.diff" ]; then
+              echo
+              echo "<details><summary>Package version diff</summary>"
+              echo
+              echo '```diff'
+              head -c 30000 "$RUNNER_TEMP/packages.diff"
+              echo '```'
+              echo "</details>"
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          pr=$(gh pr list --head "$BRANCH" --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body-file "$RUNNER_TEMP/body.md"
+          else
+            url=$(gh pr create --head "$BRANCH" --title "flake.lock: update" --body-file "$RUNNER_TEMP/body.md")
+            pr=${url##*/}
+          fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: update
+    if: needs.update.outputs.sha != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      ref: ${{ needs.update.outputs.sha }}
+
+  finish:
+    needs: [update, build]
+    if: always() && needs.update.outputs.pr != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ needs.update.outputs.pr }}
+      SHA: ${{ needs.update.outputs.sha }}
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Merge the exact commit that was built
+        if: needs.build.result == 'success'
+        run: gh pr merge "$PR" --squash --delete-branch --match-head-commit "$SHA"
+      - name: Leave the PR open and fail the run
+        if: needs.build.result != 'success'
+        run: |
+          gh pr comment "$PR" --body "Build failed for \`$SHA\`. Logs: $RUN"
+          exit 1

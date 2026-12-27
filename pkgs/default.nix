@@ -38,13 +38,6 @@ inputs: final: prev: {
     buildInputs = (old.buildInputs or [ ]) ++ [ final.aws-lc ];
   });
 
-  # nixpkgs' snapshot emits `hyprctl keyword`, which Hyprland 0.56 rejects;
-  # upstream master already uses the new Lua calls.
-  iio-hyprland = prev.iio-hyprland.overrideAttrs {
-    version = "0-unstable-2026-11-24";
-    src = inputs.iio-hyprland-src;
-  };
-
   # blueman hardcodes a battery emoji in the tray tooltip.
   blueman = prev.blueman.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
